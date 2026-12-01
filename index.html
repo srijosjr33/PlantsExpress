@@ -678,7 +678,8 @@
   .drv-stop{grid-template-columns:26px 78px 1fr 66px !important;}
   .drv-addr a{color:#185FA5;text-decoration:underline;} .drv-addr{color:#2C2C2A !important;}
   .drv-done{align-self:center;background:#fff;color:#1a1a1a;border:1.5px solid #888780;border-radius:10px;padding:10px 4px;font:700 13.5px Roboto,Arial,sans-serif;cursor:pointer;}
-  .drv-done.on{background:#97C459;border-color:#3B6D11;color:#173404;}
+  .drv-go{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 0 4px;border-top:1px solid #D3D1C7;font-size:14px;font-weight:700;color:#444441;} .drv-go .drv-done{padding:10px 16px;}
+.drv-done.on{background:#97C459;border-color:#3B6D11;color:#173404;}
   .drv-stop.done .drv-sw b,.drv-stop.done .drv-st b{color:#5F5E5A;text-decoration:line-through;} .drv-stop.done .drv-sn{background:#639922;}
   .drv-dt{color:#27500A !important;font-weight:700 !important;}
   /* load tracking: stops */
@@ -8313,6 +8314,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         + '<div class="drv-row"><span>LOADING</span>'+e(pxDrvWhen(pick)||'—')+(pick.city ? '<div class="drv-sub">'+e([pick.company, pick.city].filter(Boolean).join(' · '))+'</div>' : '')+'</div>'
         + '<div class="drv-row"><span>DELIVERING</span>'+e(dTxt)+'</div>'
         + ((l.equip || l.vehicleNo) ? '<div class="drv-row"><span>TRUCK</span>'+e(l.equip||'')+(l.vehicleNo ? ' #'+e(l.vehicleNo) : '')+'</div>' : '')
+        + (function(){ var cs0 = pxDrvState(l, me), onDel = cs0.status==='claimed' && (cs0.deliveryStage==='in_route' || cs0.deliveryStage==='out_for_delivery' || cs0.deliveryStage==='on_site');
+            return '<div class="drv-go"><span>'+(onDel ? 'Out on delivery' : 'Loaded and leaving?')+'</span><button type="button" class="drv-done'+(onDel?' on':'')+'" data-dst="in_route" data-l="'+e(l.id)+'">'+(onDel ? '✓ On Delivery' : '🚚 On Delivery')+'</button></div>'; })()
         + '<div class="drv-stops">'+(function(){ var sd = pxStopDone(l); return pxStopList(l).map(function(x, i){
             var s = x.s, w = pxDrvWhen(s), parts = w.split(' · '), dn = sd[x.key];
             var addr = [s.address, [s.city, s.state].filter(Boolean).join(', ')+(s.zip ? ' '+s.zip : '')].filter(function(v){ return String(v||'').trim(); }).join(', ');
@@ -11605,7 +11608,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261201-115504';   // changes with every new index.html
+  var PX_BUILD = '20261201-144409';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
