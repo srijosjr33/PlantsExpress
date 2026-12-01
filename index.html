@@ -7738,7 +7738,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       document.getElementById('pxOwnerPwBox').style.display = pxAdminSession.owner ? '' : 'none';
       document.querySelectorAll('#pxAdmTabs button').forEach(function(b){ b.style.display = pxAdmAllowed(b.getAttribute('data-admtab')) ? '' : 'none'; });
       document.getElementById('pxAdmAdminsBox').classList.toggle('hidden', !pxAdminSession.owner);
-      var lastAdmTab = 'companies'; try{ lastAdmTab = localStorage.getItem(isM ? 'px-manager-tab' : 'px-admin-tab') || 'companies'; }catch(e){}
+      var lastAdmTab = (isM && pxAdmAllowed('mwb')) ? 'mwb' : 'companies'; try{ lastAdmTab = localStorage.getItem(isM ? 'px-manager-tab' : 'px-admin-tab') || lastAdmTab; }catch(e){}
       if(!(MGR_EMBED.mode && pxAdminSession.manager)) pxAdmTab(lastAdmTab);   // don't pull a manager out of the workbook or dispatcher when data refreshes
       pxAdminRender();
     }
@@ -8107,7 +8107,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     }
   }
   function pxAdmTab(which){
-    if((which==='mwb' || which==='mdisp') && pxAdminSession && pxAdminSession.manager && pxAdmAllowed(which)){ mgrEmbedOpen(which); return; }
+    if((which==='mwb' || which==='mdisp') && pxAdminSession && pxAdminSession.manager && pxAdmAllowed(which)){ try{ localStorage.setItem('px-manager-tab', which); }catch(e){} mgrEmbedOpen(which); return; }   // remembered, so a refresh brings the manager back to the workbook/dispatcher
     if(which==='sgoals' && pxAdmAllowed('sgoals')) setTimeout(function(){ try{ sgShowInAdmin(); }catch(e){} }, 0);
     mgrEmbedClear();
     if(!pxAdmAllowed(which)){ var firstOk = Array.from(document.querySelectorAll('#pxAdmTabs button')).map(function(b){ return b.getAttribute('data-admtab'); }).find(function(t){ return t!=='mwb' && t!=='mdisp' && pxAdmAllowed(t); }); which = firstOk || '__none'; }
@@ -11605,7 +11605,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261201-094622';   // changes with every new index.html
+  var PX_BUILD = '20261201-115504';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
