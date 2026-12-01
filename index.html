@@ -693,6 +693,7 @@
 
   #pxTrack .tk-ban.next{background:#E6F1FB;color:#0C447C;font-size:17px;border:2px solid #378ADD;}
   #pxTrack .tk-ban.queue{background:#F1EFE8;color:#2C2C2A;}
+.px-stop-done{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:999px;background:#3B6D11;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.03em;vertical-align:1px;}
 </style>
 <style>
 .brand .mark.px-big-name{font-size:32px !important;line-height:1.05;letter-spacing:0.01em;}
@@ -1646,7 +1647,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
 /* delivery trucks — weekly sheet */
 .wk-scroll{overflow:auto;border:1px solid var(--head-line);background:var(--bg);}
 .summary table.wk-grid{border-collapse:collapse;font:11.5px Arial,Helvetica,sans-serif;min-width:1700px;width:100%;margin:0;}
-.summary .wk-grid th,.summary .wk-grid td{border:none;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:3px 5px;white-space:nowrap;text-align:left;vertical-align:top;}
+.summary .wk-grid th,.summary .wk-grid td{border:none;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:3px 5px;white-space:nowrap;text-align:left;vertical-align:top;} .wk-grid td.stop-done{background:#3B6D11 !important;color:#fff !important;font-weight:800;}
 .summary .wk-grid th{background:var(--head);font-size:10px;font-weight:700;position:sticky;top:0;z-index:1;}
 .summary .wk-grid td.lc{background:var(--head);min-width:84px;}
 .summary .wk-grid tr.day td{background:#9e9e9e;color:#fff;font-weight:700;font-size:11px;padding:3px 6px;}
@@ -4442,14 +4443,17 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     }, 'Discard build');
   });
 
-  function renderStopsHtml(stops){
-    var html='<div class="lc-stops">';
+  function renderStopsHtml(stops, load){
+    var html='<div class="lc-stops">', doneMap = {};
+    try{ if(load) doneMap = pxStopDone(load); }catch(e){}
     stops.forEach(function(s,i){
+      var dn = s.type!=='pickup' || i>0 ? doneMap[pxStopKey(s, i)] : null;
+      var doneTag = dn ? ' <span class="px-stop-done" title="Marked done by the driver">✓ DONE'+(dn.at ? ' '+new Date(dn.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}) : '')+(dn.by ? ' · '+pxEsc(dn.by) : '')+'</span>' : '';
       var unitPct = s.units ? (s.units/TRUCK_UNIT_CAPACITY)*100 : 0;
       html += '<div class="stopline '+s.type+'"><div class="dot"></div><div>'+
         '<span class="place">'+(i+1)+'. '+(s.type==='pickup'?'Pickup':'Delivery')+' — '+(s.company||'—')+'</span>'+
         '<span class="when">'+(s.date?fmtDate(s.date):'')+(s.time?' · '+fmtTime(s.time):'')+'</span>'+
-        (s.address?'<div class="note" style="color:var(--text);">'+s.address+'</div>':'')+
+        (s.address ? '<div class="note" style="color:var(--text);">'+s.address+doneTag+'</div>' : (doneTag ? '<div class="note">'+doneTag+'</div>' : ''))+
         '<div class="note">'+s.city+', '+s.state+(s.zip?' '+s.zip:'')+'</div>'+
         (s.units ? '<div class="note" style="color:var(--accent);">'+s.units.toLocaleString('en-US')+' shipping units — '+unitPct.toFixed(1)+'% of truck capacity ('+TRUCK_UNIT_CAPACITY.toLocaleString('en-US')+' units)</div>' : '')+
         (s.notes?'<div class="note">'+s.notes+'</div>':'')+'</div></div>';
@@ -4638,7 +4642,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
             }).join('')+
           '</div>';
         }
-        html += '<tr class="exp-row"><td colspan="14" style="padding:12px 14px;">'+renderStopsHtml(load.stops)+costSplitHtml+pendingChangeHtml+shipperCancelHtml+'</td></tr>';
+        html += '<tr class="exp-row"><td colspan="14" style="padding:12px 14px;">'+renderStopsHtml(load.stops, load)+costSplitHtml+pendingChangeHtml+shipperCancelHtml+'</td></tr>';
       }
     });
     html += '</tbody></table></div>';
@@ -5028,7 +5032,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
           (function(){ var cp = carrierFullPay(load); return '<div class="calc-row"><span>Your pay (line haul + dead head + fuel surcharge + unload fee)</span><span class="mono">'+money(cp.total)+'</span></div>'; })()+
         '</div>'+
         '<button class="toggle-stops">'+(isOpen?'Hide full stop list':'View full stop list')+'</button>'+
-        (isOpen?renderStopsHtml(load.stops):'')+
+        (isOpen?renderStopsHtml(load.stops, load):'')+
         '<div class="claim-strip"><button class="btn primary claim-btn">Claim load</button></div></div>';
       card.querySelector('.toggle-stops').addEventListener('click', function(){ carrierExpanded[load.id]=!carrierExpanded[load.id]; renderCarrierList(); });
       card.querySelector('.claim-btn').addEventListener('click', function(){ openClaimModal(load.id); });
@@ -6831,7 +6835,9 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
           var ed = function(k, cls){ return editable ? '<td class="ed'+(cls?' '+cls:'')+'"'+st(k)+'><input'+((k==='value'||k==='freight')?' class="trk-money"':'')+' data-row="'+esc(row.id)+'" data-k="'+k+'" value="'+esc((k==='value'||k==='freight') && c[k] ? trkMoney(c[k]) : (c[k]||''))+'" spellcheck="false" autocomplete="off"></td>' : ro(k, (k==='value'||k==='freight') && c[k] ? trkMoney(c[k]) : c[k]||'', cls); };
           if(!row) return '<tr>'+(i===0?'%%LEFT%%':'')+'<td>'+(i+1)+'</td><td class="gone" colspan="'+(COLS_W.length-3)+'">This order was deleted from the workbook.</td></tr>';
           var contact = [c.contact, c.phone].filter(Boolean).join(' ');
-          return '<tr'+(t.backhaul?' class="bh"':'')+'>'+(i===0?'%%LEFT%%':'')+'<td>'+(i+1)+'</td><td>'+esc(loadTxt)+'</td>'+
+          var sdn = ((stopDoneMap[String(t.id)]||{}).stops||{})['wb_'+sp.rowId];
+          var stopTd = sdn ? '<td class="stop-done" title="Delivered — marked done'+(sdn.by ? ' by '+esc(sdn.by) : '')+(sdn.at ? ' at '+esc(new Date(sdn.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})) : '')+'">'+(i+1)+'</td>' : '<td>'+(i+1)+'</td>';
+          return '<tr'+(t.backhaul?' class="bh"':'')+'>'+(i===0?'%%LEFT%%':'')+stopTd+'<td>'+esc(loadTxt)+'</td>'+
             ro('orderDate')+ro('orderNo')+ro('staged',null,'b')+ro('customer')+ed('address')+ed('su','num')+ed('wt','num')+ed('value','num')+ro('terms')+ed('city')+ed('state')+ed('zip')+(editable ? '<td class="ed"'+st('zone')+'><select class="fz-sel" data-row="'+esc(row.id)+'" data-k="zone">'+fzOptions(c.zone||'', true)+'</select></td>' : ro('zone'))+(fzPct(c.zone)!=null ? ro('freight', c.freight ? trkMoney(c.freight) : '', 'num fz-auto').replace('<td ', '<td title="Filled in from the freight zone" ') : ed('freight','num'))+ro('tag')+
             '<td>'+esc(trkTime(sp.time))+'</td><td>'+esc(c.salesRep || repName(row) || '')+'</td>'+
             (editable ? '<td class="ed ed-2"><input data-row="'+esc(row.id)+'" data-k="contact" value="'+esc(c.contact||'')+'" placeholder="Contact"><input data-row="'+esc(row.id)+'" data-k="phone" value="'+esc(c.phone||'')+'" placeholder="Phone"></td>' : '<td>'+esc(contact)+'</td>')+
@@ -7264,7 +7270,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     showBanner('Preview only: orders entered here are saved in this browser. On the published page they are shared with dispatch.');
     setSaveState(); render(); select(sel.r, sel.c);
   }
-  var truckUnsub = null, lsUnsub = null, loadStatusMap = {};
+  var truckUnsub = null, lsUnsub = null, loadStatusMap = {}, sdUnsub = null, stopDoneMap = {};
+  if(opts.db){ sdUnsub = opts.db.collection('stopDone').onSnapshot(function(snap){ var m = {}; snap.docs.forEach(function(d){ m[d.id] = d.data(); }); var ch = JSON.stringify(m)!==JSON.stringify(stopDoneMap); stopDoneMap = m; if(ch) renderTrucksIfOpen(); }, function(){}); }
   if(opts.db){ lsUnsub = opts.db.collection('loadStatus').onSnapshot(function(snap){ loadStatusMap = {}; snap.docs.forEach(function(d){ loadStatusMap[d.id] = d.data(); }); renderTrucksIfOpen(); }, function(){}); }
   if(opts.db){
     truckUnsub = opts.db.collection('trucks').onSnapshot(function(snap){
@@ -8203,6 +8210,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       var m = {}; snap.docs.forEach(function(d){ m[d.id] = d.data(); }); PXDRV.sd = m;
       try{ if(window.__pxHomeTab==='driver') pxDrvShow(); }catch(e){}
       try{ if(document.getElementById('trackTableWrap') && document.getElementById('trackTableWrap').offsetParent) renderTracking(); }catch(e){}
+      try{ var sdk = JSON.stringify(m); if(PXDRV.sdKey!==undefined && PXDRV.sdKey!==sdk && session && (session.role==='dispatcher' || session.role==='carrier')) renderAll(); PXDRV.sdKey = sdk; }catch(e){}
     }, function(){});
     PX.db.collection('loadStatus').onSnapshot(function(snap){
       var m = {}; snap.docs.forEach(function(d){ m[d.id] = d.data(); }); PXDRV.ls = m;
@@ -11597,7 +11605,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261125-102510';   // changes with every new index.html
+  var PX_BUILD = '20261201-094622';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
