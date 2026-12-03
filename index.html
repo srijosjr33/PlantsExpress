@@ -696,6 +696,7 @@
   #pxTrack .tk-ban.queue{background:#F1EFE8;color:#2C2C2A;}
 .px-stop-done{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:999px;background:#3B6D11;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.03em;vertical-align:1px;}
 .lr-stop.lr-ret{border-left:4px solid #EF9F27;} .lr-ret-note{font-size:11.5px;color:var(--text-dim);margin:-2px 0 8px;}
+tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{box-shadow:inset 4px 0 0 #EF9F27;}
 </style>
 <style>
 .brand .mark.px-big-name{font-size:32px !important;line-height:1.05;letter-spacing:0.01em;}
@@ -1285,6 +1286,7 @@
               <div class="dirbar">
                 <button type="button" class="dirbtn active" id="dirDeliveryBtn" data-direction="delivery">Delivery — out of Pender</button>
                 <button type="button" class="dirbtn" id="dirBackhaulBtn" data-direction="backhaul">Backhaul — into Pender</button>
+                <button type="button" class="dirbtn" id="dirDirectBtn" data-direction="direct">Direct ship — not through Pender</button>
               </div>
             </div>
             <div class="section-title" style="margin-top:20px;">Stops</div>
@@ -3670,7 +3672,17 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     window.__loadDirection = direction;
     document.getElementById('dirDeliveryBtn').classList.toggle('active', direction!=='backhaul');
     document.getElementById('dirBackhaulBtn').classList.toggle('active', direction==='backhaul');
+    document.getElementById('dirDirectBtn').classList.toggle('active', direction==='direct');
+    document.getElementById('dirDeliveryBtn').classList.toggle('active', direction==='delivery' || !direction);
     document.getElementById('manualUnitsField').classList.toggle('hidden', direction!=='backhaul');
+    try{ pxDirectBanner(); }catch(e){}
+    if(direction==='direct'){
+      // Direct ship: no Pender stop — the first order picked from the workbook is where the truck loads, the rest are deliveries
+      var ret0 = draftStops.find(function(s){ return s.isReturnStop; });
+      draftStops = (window.__penderOrderStops||[]).map(function(s, k){ var c = Object.assign({}, s); c.type = k===0 ? 'pickup' : 'delivery'; delete c.locked; return c; });
+      if(ret0) draftStops.push(ret0);
+      renderStopBuilder(); return;
+    }
     var lockedStop = {
       type: direction==='backhaul' ? 'delivery' : 'pickup',
       company:PENDER_ORIGIN.company, address:PENDER_ORIGIN.address, city:PENDER_ORIGIN.city, state:PENDER_ORIGIN.state, zip:PENDER_ORIGIN.zip,
@@ -3686,6 +3698,13 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
   document.getElementById('dirDeliveryBtn').addEventListener('click', function(){ applyPenderDirection('delivery'); });
   document.getElementById('dirBackhaulBtn').addEventListener('click', function(){ applyPenderDirection('backhaul'); });
+  document.getElementById('dirDirectBtn').addEventListener('click', function(){ applyPenderDirection('direct'); });
+  function pxDirectBanner(){
+    var b = document.getElementById('penderBuildBanner'); if(!b) return;
+    b.textContent = (window.__isPenderBuild && window.__loadDirection==='direct')
+      ? 'Building a PENDER DIRECT SHIP — the truck does not go through Pender. The first order you add is the pickup; the rest are deliveries.'
+      : 'Building a PENDER NURSERY delivery — pickup origin is fixed to Pender Nursery, Garner NC.';
+  }
 
   function retMilesMode(on){
     document.getElementById('retMilesBox').classList.toggle('hidden', !on);
@@ -3705,6 +3724,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
   document.getElementById('f-loaded-miles').addEventListener('input', retMilesSync);
   document.getElementById('f-return-miles').addEventListener('input', retMilesSync);
+  document.getElementById('f-return-miles').addEventListener('input', function(){ var x = document.querySelector('#stopBuilderList .px-ret-miles'); if(x && x!==document.activeElement) x.value = this.value; });
   try{ retMilesMode(false); }catch(e){}
   function applyDispatchTripType(type){
     window.__dispatchTripType = type;
@@ -3868,7 +3888,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(any) document.getElementById('f-weight').value = Math.round(total*100)/100;
   }
   function syncPenderReturn(){
-    var isPenderReturn = !!(window.__isPenderBuild && window.__isReturnShip);
+    var isPenderReturn = !!(window.__isPenderBuild && window.__isReturnShip && window.__loadDirection!=='direct');
     ['f-return-company','f-return-address','f-return-city','f-return-state'].forEach(function(id){ document.getElementById(id).readOnly = isPenderReturn; });
     document.getElementById('penderReturnNote').classList.toggle('hidden', !isPenderReturn);
     if(!isPenderReturn) return;
@@ -3952,13 +3972,15 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       var unitsCell = isUnitCalc ?
         ('<span class="mono">'+(s.units||0)+'</span>')
         : ('<input type="number" placeholder="0" data-i="'+i+'" data-field="units" value="'+(s.units!=null&&s.units!==''?s.units:'')+'" style="border:none;background:transparent;padding:2px;width:50px;"'+dis+'>');
+      if(s.isReturnStop) unitsCell = '<input type="number" min="0" placeholder="Miles back" title="Miles back, empty, from the last stop (dead head)" class="px-ret-miles" value="'+((document.getElementById('f-return-miles')||{}).value||'')+'" style="border:none;background:transparent;padding:2px;width:80px;color:#EF9F27;font-weight:700;">';
       var movable = !isLocked && !s.isReturnStop;
-      var row = '<tr'+(movable?' draggable="true" class="stop-drag-row" data-drag="'+i+'"':'')+'>'+
+      var row = '<tr'+(s.isReturnStop?' class="px-ret-row"':'')+(movable?' draggable="true" class="stop-drag-row" data-drag="'+i+'"':'')+'>'+
         '<td class="num" style="white-space:nowrap;">'+(movable?'<span class="stop-drag-h" title="Drag to move this stop">⠿</span>':'')+(i+1)+
           (movable?'<span class="stop-mv"><button type="button" class="mv-up" data-i="'+i+'" title="Move up">▲</button><button type="button" class="mv-down" data-i="'+i+'" title="Move down">▼</button></span>':'')+'</td>'+
-        '<td><select data-i="'+i+'" data-field="type" style="border:none;background:transparent;padding:2px;"'+dis+'>'+
-          '<option value="pickup"'+(s.type==='pickup'?' selected':'')+'>Pickup</option>'+
-          '<option value="delivery"'+(s.type==='delivery'?' selected':'')+'>Delivery</option></select></td>'+
+        '<td><select data-i="'+i+'" data-field="type" style="border:none;background:transparent;padding:2px;min-width:104px;'+(s.isReturnStop?'color:#EF9F27;font-weight:700;':'')+'"'+dis+'>'+
+          '<option value="pickup"'+(s.type==='pickup'&&!s.isReturnStop?' selected':'')+'>Pickup</option>'+
+          '<option value="delivery"'+(s.type==='delivery'&&!s.isReturnStop?' selected':'')+'>Delivery</option>'+
+          '<option value="return"'+(s.isReturnStop?' selected':'')+'>↩ Return leg</option></select></td>'+
         '<td><input placeholder="'+companyPh+'" data-i="'+i+'" data-field="company" value="'+(s.company||'')+'" style="border:none;background:transparent;padding:2px;min-width:120px;"'+dis+'></td>'+
         '<td><input placeholder="'+addressPh+'" data-i="'+i+'" data-field="address" value="'+(s.address||'')+'" style="border:none;background:transparent;padding:2px;min-width:160px;"'+dis+'></td>'+
         '<td><input placeholder="City" data-i="'+i+'" data-field="city" value="'+(s.city||'')+'" style="border:none;background:transparent;padding:2px;min-width:100px;"'+dis+'></td>'+
@@ -4043,10 +4065,25 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       ['input','change'].forEach(function(ev){
         el.addEventListener(ev, function(){
           var i=parseInt(el.getAttribute('data-i'),10), f=el.getAttribute('data-field');
+          if(f==='type'){
+            if(ev!=='change') return;
+            var st0 = draftStops[i];
+            if(el.value==='return' && !st0.isReturnStop){
+              // turn this stop into the return leg (same as the Book a Truck form): it moves to the bottom and its miles are dead head
+              if(draftStops.some(function(x){ return x.isReturnStop; })){ alert('This truck already has a return leg.'); el.value = st0.type; return; }
+              ['company','address','city','state'].forEach(function(k){ var fe = document.getElementById('f-return-'+k); if(fe) fe.value = st0[k]||''; });
+              draftStops.splice(i,1); applyDispatchTripType('return'); return;
+            }
+            if(el.value!=='return' && st0.isReturnStop){ applyDispatchTripType('direct'); return; }
+          }
           draftStops[i][f] = (f==='units') ? (parseFloat(el.value)||0) : el.value;
+          if(draftStops[i].isReturnStop && ['company','address','city','state'].indexOf(f)>-1){ var rf = document.getElementById('f-return-'+f); if(rf) rf.value = el.value; }
           calcRateBreakdown();
         });
       });
+    });
+    wrap.querySelectorAll('.px-ret-miles').forEach(function(el){
+      el.addEventListener('input', function(){ var rm = document.getElementById('f-return-miles'); if(rm){ rm.value = el.value; try{ retMilesSync(); }catch(e){} } calcRateBreakdown(); });
     });
     wrap.querySelectorAll('.stop-unit-input').forEach(function(el){
       el.addEventListener('input', function(){
@@ -4433,6 +4470,9 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       window.__loadDirection = direction;
       document.getElementById('dirDeliveryBtn').classList.toggle('active', direction!=='backhaul');
       document.getElementById('dirBackhaulBtn').classList.toggle('active', direction==='backhaul');
+      document.getElementById('dirDirectBtn').classList.toggle('active', direction==='direct');
+      document.getElementById('dirDeliveryBtn').classList.toggle('active', direction==='delivery');
+      try{ pxDirectBanner(); }catch(e){}
       window.__penderOrderStops = load.stops.filter(function(s){return !s.locked;}).map(function(s){return Object.assign({},s);});
     }
     document.getElementById('manualUnitsField').classList.toggle('hidden', direction!=='backhaul');
@@ -4630,7 +4670,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       var isOpen = !!expanded[load.id];
       var isEditingEquip = !!equipEditOpen[load.id];
       var route = originCity(load)+' → '+(midStopCount(load)>0?midStopCount(load)+' stop'+(midStopCount(load)>1?'s':'')+' → ':'')+destCity(load);
-      var directionTag = load.direction==='backhaul' ? '<span class="badge pending" style="margin-right:6px;">Backhaul</span>' : (load.isPender ? '<span class="badge available" style="margin-right:6px;">Delivery</span>' : '');
+      var directionTag = load.direction==='backhaul' ? '<span class="badge pending" style="margin-right:6px;">Backhaul</span>' : load.direction==='direct' ? '<span class="badge claimed" style="margin-right:6px;">Direct ship</span>' : (load.isPender ? '<span class="badge available" style="margin-right:6px;">Delivery</span>' : '');
       var totalUnits = loadTotalUnits(load);
       html += '<tr>'+
         '<td><button class="exp-toggle" data-id="'+load.id+'">'+(isOpen?'▾':'▸')+'</button></td>'+
@@ -10356,13 +10396,15 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(pxaOnTruck(id)) return;
     var r = (kind==='dlog' ? deliveryLogOrders : requests).find(function(x){ return x.id===id; }); if(!r) return;
     var isBack = !!window.__isPenderBuild && window.__loadDirection==='backhaul';
+    var isDirect = !!window.__isPenderBuild && window.__loadDirection==='direct' && kind==='dlog';
+    var directFirst = isDirect && !draftStops.some(function(s){ return s.type==='pickup' && !s.isReturnStop; });
     var stops = (r.stops||[]).filter(function(s){ return !s.isReturnStop && (s.city || s.address || s.company); }).map(function(s){
       var c = Object.assign({}, s); c.orderId = r.id; c.shipperName = r.shipperName; delete c.locked; delete c.isReturnStop;
-      if(kind==='dlog'){ c.units = r.units || 0; if(window.__isPenderBuild) c.type = isBack ? 'pickup' : 'delivery'; else if(!c.type) c.type = 'delivery'; }
+      if(kind==='dlog'){ c.units = r.units || 0; if(window.__isPenderBuild) c.type = (isBack || directFirst) ? 'pickup' : 'delivery'; else if(!c.type) c.type = 'delivery'; }
       return c;
     });
     if(!stops.length){
-      var d0 = {type: isBack ? 'pickup' : 'delivery', company:r.shipperName||'', address:'', city:'', state:'', zip:'', date:'', time:'', notes:'', units:r.units||0, orderId:r.id, shipperName:r.shipperName};
+      var d0 = {type: (isBack || directFirst) ? 'pickup' : 'delivery', company:r.shipperName||'', address:'', city:'', state:'', zip:'', date:'', time:'', notes:'', units:r.units||0, orderId:r.id, shipperName:r.shipperName};
       stops = [d0];
     }
     if(kind==='req'){
@@ -11685,7 +11727,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261203-124141';   // changes with every new index.html
+  var PX_BUILD = '20261203-140633';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
