@@ -8963,6 +8963,13 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       if(!req || !req.id) return;
       var existing = requests.find(function(q){ return String(q.id)===String(req.id); });
       if(!existing){ req.ref = nextReqRef++; requests.unshift(req); changed = true; return; }
+      // a cancellation request (or dispatch's answer to it) can arrive on a screen that was still running an older version,
+      // which took the edit time but not the cancellation — pick it up whenever the shared copy is at least as new and differs
+      if((req.editedAt||0) >= (existing.editedAt||0) && 'cancelRequested' in req && JSON.stringify(req.cancelRequested||null)!==JSON.stringify(existing.cancelRequested||null)){
+        existing.cancelRequested = req.cancelRequested || null;
+        if(req.status==='canceled') existing.status = 'canceled';
+        if((req.editedAt||0) === (existing.editedAt||0)){ changed = true; return; }
+      }
       if((req.editedAt||0) > (existing.editedAt||0)){
         var prev = (existing.stops||[]).map(function(s){ return Object.assign({}, s); });
         ['stops','weight','equip','units','unitLines','orderDate','requestedDeliveryDate','contactName','contactPhone','contactEmail','direction','openToPiggyback','estMiles','rateEstimate','tripType','returnAddress','returnMiles','cancelRequested','editedAt'].forEach(function(k){ if(k in req) existing[k] = req[k]; });
@@ -11653,7 +11660,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261203-104811';   // changes with every new index.html
+  var PX_BUILD = '20261203-105850';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
