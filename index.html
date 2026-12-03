@@ -1205,8 +1205,8 @@ tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{
       <div class="navtabs">
         <button data-tab="incoming" class="active">All Requests</button>
         <button data-tab="deliverylog">PENDER Orders</button>
-        <button data-tab="penderdeliveries">PENDER Deliveries</button>
-        <button data-tab="build">Build & Publish</button>
+        <button data-tab="penderdeliveries">Deliveries</button>
+        <button data-tab="build" class="hidden">Build & Publish</button>
       </div>
 
       <div id="dispIncoming">
@@ -1238,13 +1238,15 @@ tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{
       </div>
 
       <div id="dispPenderDeliveries" class="hidden">
-        <div class="section-title">PENDER Deliveries</div>
-        <div style="font-size:11.5px;color:var(--text-dim);margin:-6px 0 12px;">Build, publish, and track trucks from PENDER Orders here — kept separate from other shippers' loads. Pickup origin is always Pender Nursery, Garner NC.</div>
+        <div class="section-title">Deliveries</div>
+        <div style="font-size:11.5px;color:var(--text-dim);margin:-6px 0 12px;">Build, publish, and track every truck here — PENDER orders and Book a Truck clients. Build from PENDER Orders or All Requests, or start one by hand below.</div>
         <div style="display:grid;grid-template-columns:360px minmax(0,1fr);gap:24px;align-items:start;">
           <div id="loadEditorSlotPender"></div>
           <div>
-            <div class="section-title">Manifest — published & claimed</div>
+            <div class="section-title">Pender loads — published & claimed</div>
             <div id="penderDeliveryList"></div>
+            <div class="section-title" style="margin-top:22px;">Book a Truck clients — published & claimed</div>
+            <div id="dispatchList"></div>
           </div>
         </div>
       </div>
@@ -1364,10 +1366,7 @@ tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{
             <div id="formHint" style="color:var(--danger);font-size:12px;margin-top:8px;"></div>
           </div>
           </div>
-          <div>
-            <div class="section-title">Manifest — published & claimed</div>
-            <div id="dispatchList"></div>
-          </div>
+          <div></div>
         </div>
       </div>
 
@@ -2370,8 +2369,9 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   var fuelIndex = { nationalAvg: 5.60, base: 1.25, gasAvg: 3.20, gasBase: 1.00, mpg: 6 };
   var TRUCK_UNIT_CAPACITY = 2500;
   var PENDER_ORIGIN = {company:'Pender Nursery', address:'2620 Wall Store Road', city:'Garner', state:'NC', zip:'27529'};
+  try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ placeLoadEditor(true); }); else setTimeout(function(){ placeLoadEditor(true); }, 0); }catch(e){}
   function placeLoadEditor(toPender){
-    var slot = document.getElementById(toPender ? 'loadEditorSlotPender' : 'loadEditorSlotBuild');
+    var slot = document.getElementById('loadEditorSlotPender');   // one Deliveries page builds every truck now (Build & Publish was folded into it)
     var panel = document.getElementById('loadEditorPanel');
     if(slot && panel && panel.parentElement !== slot){ slot.appendChild(panel); }
   }
@@ -3868,7 +3868,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     window.__patchingCostSplit = combineEntries.length>1 ? combineEntries.map(function(r){return {shipperName:r.shipperName, units:r.units};}) : null;
     renderStopBuilder();
     placeLoadEditor(false);
-    document.querySelector('#roleDispatcher .navtabs button[data-tab="build"]').click();
+    document.querySelector('#roleDispatcher .navtabs button[data-tab="penderdeliveries"]').click();
   });
 
   function syncPenderWeight(){
@@ -4501,7 +4501,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     document.getElementById('editModeBanner').classList.remove('hidden');
     document.getElementById('editModeRef').textContent = load.ref;
     placeLoadEditor(!!load.isPender);
-    document.querySelector('#roleDispatcher .navtabs button[data-tab="'+(load.isPender?'penderdeliveries':'build')+'"]').click();
+    document.querySelector('#roleDispatcher .navtabs button[data-tab="penderdeliveries"]').click();
   }
   function exitEditMode(){
     document.getElementById('f-driver').value = '';
@@ -5349,8 +5349,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var e = function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
     var backhaul = load.direction==='backhaul';
     var rows = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked && (backhaul ? s.type==='pickup' : s.type==='delivery'); });
-    if(load.direction==='direct'){ rows = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked; }).map(function(s){ if(s.type!=='pickup') return s; var x = Object.assign({}, s); x.__pu = true; return x; }); }   /* Direct Ship: loading pickup first, then deliveries, in truck-build order */
-    else if(!backhaul){ var bhExtra = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked && s.type==='pickup'; }).map(function(s, k){ var x = Object.assign({}, s); x.__bh = true; if(k===0) x.__bhFirst = true; return x; }); rows = rows.concat(bhExtra); }
+    if(!backhaul){ var bhExtra = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked && s.type==='pickup'; }).map(function(s, k){ var x = Object.assign({}, s); x.__bh = true; if(k===0) x.__bhFirst = true; return x; }); rows = rows.concat(bhExtra); }
     var firstPick = (load.stops||[]).find(function(s){ return s.type==='pickup'; }) || {};
     var loadDate = firstPick.date || '';
     var loadDateTxt = loadDate ? mbolMD(loadDate, true) : (load.createdAt ? new Date(load.createdAt).toLocaleDateString('en-US') : '');
@@ -5363,12 +5362,12 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       var wt = c.wt || (o.weight!=null ? o.weight : '');
       var val = c.value || (o.orderValue!=null ? o.orderValue : '');
       var fr = c.freight || (o.freightAmount!=null ? o.freightAmount : '');
-      if(!s.__bh && !s.__pu){ tSU += mbolNum(su); tWt += mbolNum(wt); tVal += mbolNum(val); tFr += mbolNum(fr); }
+      if(!s.__bh){ tSU += mbolNum(su); tWt += mbolNum(wt); tVal += mbolNum(val); tFr += mbolNum(fr); }
       var orderNo = c.orderNo || (o.ref ? (o.orderType==='deliverylog' ? o.ref : 'REQ-'+o.ref) : '');
       var contact = c.contact || o.contactName || '';
       var phone = c.phone || o.contactPhone || (o.orderType==='deliverylog' ? (o.contactNumbers||'') : '');
       var notes = c.notes || s.notes || o.notes || '';
-      return (s.__bhFirst ? '<tr class="bhsep"><td colspan="18" style="background:#E8E8E8;font-weight:800;letter-spacing:.06em;padding:6px 8px;">BACKHAUL PICKUPS — bring back to Pender</td></tr>' : '')+'<tr'+(s.__bh?' class="bh"':'')+'><td class="c">'+(i+1)+(s.__bh?'<br><span style="font-size:9px;font-weight:800;">BH</span>':'')+(s.__pu?'<br><span style="font-size:9px;font-weight:800;">PICKUP</span>':'')+'</td>'+
+      return (s.__bhFirst ? '<tr class="bhsep"><td colspan="18" style="background:#E8E8E8;font-weight:800;letter-spacing:.06em;padding:6px 8px;">BACKHAUL PICKUPS — bring back to Pender</td></tr>' : '')+'<tr'+(s.__bh?' class="bh"':'')+'><td class="c">'+(i+1)+(s.__bh?'<br><span style="font-size:9px;font-weight:800;">BH</span>':'')+'</td>'+
         '<td>'+(staged?'<b>'+e(staged)+'</b><br>':'')+e(loadDate?mbolMD(loadDate):'')+(loadTimeTxt?'<br>'+e(loadTimeTxt.replace(':00','').replace(' ','')):'')+'</td>'+
         '<td>'+e(c.orderDate || mbolMD(o.orderDate, true))+'</td>'+
         '<td>'+e(orderNo)+'</td>'+
@@ -5572,7 +5571,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(session.role==='dispatcher'){
       safeRender('renderIncoming', renderIncoming);
       safeRender('renderDeliveryLog', renderDeliveryLog);
-      safeRender('renderDispatchList', function(){ renderDispatchList('dispatchList', function(l){return !l.isPender;}); });
+      safeRender('renderDispatchList', function(){ renderDispatchList('dispatchList', function(l){return !l.isPender;}, '<div class="panel empty" style="padding:14px;"><div class="hd">No Book a Truck client loads right now</div>Build one from All Requests and it will show here.</div>'); });
       safeRender('renderPenderDeliveryList', function(){ renderDispatchList('penderDeliveryList', function(l){return !!l.isPender;}, '<div class="panel empty"><div class="hd">No PENDER deliveries yet</div>Patch orders from the PENDER Orders tab to build the first truck.</div>'); });
     }
     if(session.role==='carrier'){ try{ var _ca = (typeof PXS!=='undefined' && PXS.ready) ? pxFindAcct('carrier', session.name) : null; if(_ca && _ca.name && _ca.name!==session.name){ session.name = _ca.name; persistSession(); var _w = document.getElementById('whoName'); if(_w) _w.textContent = session.name; } }catch(e){}
@@ -11728,7 +11727,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261203-140633';   // changes with every new index.html
+  var PX_BUILD = '20261203-170547';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
