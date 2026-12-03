@@ -3388,6 +3388,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       else if(linkedLoad.status==='completed'){ statusBadge='<span class="badge completed">Completed — '+pxLoadNo(linkedLoad.ref)+'</span>'; statusLine='Delivered by '+linkedLoad.claimedBy; }
       else { statusBadge='<span class="badge claimed">'+loadStatusLabel(linkedLoad)+' — '+pxLoadNo(linkedLoad.ref)+'</span>'; statusLine='Booked by '+linkedLoad.claimedBy; }
       var isOpen = !!shipperExpanded[r.id];
+      // not on a truck yet → the client can cancel it right away; once it's on a truck, dispatch has to confirm
+      var notOnTruck = !linkedLoad && !((typeof PX!=='undefined' && PX.reqStatus) ? PX.reqStatus[r.id] : null) && r.status==='pending';
       var route = reqOriginCity(r)+'<span class="seg">→</span>'+(reqMidStopCount(r)>0?reqMidStopCount(r)+' stop'+(reqMidStopCount(r)>1?'s':'')+'<span class="seg">→</span>':'')+reqDestCity(r);
       var hasAlert = linkedLoad && linkedLoad.equipAlert && (linkedLoad.equipAlert.ackBy||[]).indexOf(session.name)===-1;
       var hasCancelProposal = linkedLoad && linkedLoad.cancelProposal && (linkedLoad.cancelProposal.shipperNames||[]).indexOf(session.name)>-1 && !linkedLoad.cancelProposal.approvals[session.name];
@@ -3407,7 +3409,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         (hasAlert ? '<div class="lc-meta" style="padding-top:0;align-items:center;">'+
           '<span style="color:var(--amber);">⚠ Dispatch changed the equipment on '+pxLoadNo(linkedLoad.ref)+' from '+linkedLoad.equipAlert.from+' to '+linkedLoad.equipAlert.to+'.</span>'+
           '<button class="btn ghost small equip-ack-btn">Got it</button></div>' : '')+
-        (r.cancelRequested && !r.cancelRequested.approvedAt ? '<div class="lc-meta" style="padding-top:0;align-items:center;">'+
+        (!notOnTruck && r.cancelRequested && !r.cancelRequested.approvedAt ? '<div class="lc-meta" style="padding-top:0;align-items:center;">'+
           '<span style="color:var(--pending);">⏳ Cancellation requested — waiting on dispatch to confirm.</span>'+
           '<button class="btn ghost small withdraw-cancel-btn">Withdraw request</button></div>' : '')+
         (hasCancelProposal ? '<div class="lc-meta" style="padding-top:0;align-items:center;">'+
@@ -3417,7 +3419,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         '<div class="lc-actions"><button class="btn ghost small toggle-btn">'+(isOpen?'Hide stops':'View stops')+'</button>'+
           (function(){ if(r.status==='canceled') return ''; var lk = lrReqLock(r); if(lk.gone) return '';
             return lk.locked ? '<span class="badge claimed" title="The truck is loading — call dispatch to make changes">🔒 Locked</span>' : '<button class="btn ghost small edit-req-btn">Edit</button>'; })()+
-          (r.status!=='canceled' && (!linkedLoad||linkedLoad.status!=='canceled') && (!linkedLoad||linkedLoad.status!=='completed') && !(r.cancelRequested && !r.cancelRequested.approvedAt) ?
+          (notOnTruck ? '<button class="btn ghost small cancel-now-btn" style="color:var(--danger);border-color:var(--danger);">Cancel booking</button>' : '')+
+          (!notOnTruck && r.status!=='canceled' && (!linkedLoad||linkedLoad.status!=='canceled') && (!linkedLoad||linkedLoad.status!=='completed') && !(r.cancelRequested && !r.cancelRequested.approvedAt) ?
             '<button class="btn ghost small request-cancel-btn" style="color:var(--danger);border-color:var(--danger);">Request cancellation</button>' : '')+
         '</div>'+
         (isOpen?renderStopsHtml(r.stops):'');
@@ -3430,6 +3433,14 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         linkedLoad.equipAlert.ackBy.push(session.name);
         persistData();
         renderShipperMine();
+      });
+      var cancelNowBtn = card.querySelector('.cancel-now-btn');
+      if(cancelNowBtn) cancelNowBtn.addEventListener('click', function(){
+        askConfirm('Cancel REQ-'+r.ref+'? It isn\'t on a truck yet, so it will be canceled right away and removed from your list.', function(){
+          var t = now(); r.status = 'canceled'; r.cancelRequested = {at:t, approvedAt:t, byClient:true};
+          r.editedAt = Date.now(); try{ if(window.__pxShareRequest) window.__pxShareRequest(r); }catch(x){}   // dispatch's screens drop it too
+          persistData(); renderAll();
+        }, 'Cancel booking');
       });
       var reqCancelBtn = card.querySelector('.request-cancel-btn');
       if(reqCancelBtn) reqCancelBtn.addEventListener('click', function(){
@@ -11660,7 +11671,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261203-105850';   // changes with every new index.html
+  var PX_BUILD = '20261203-120514';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
