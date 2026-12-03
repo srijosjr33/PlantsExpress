@@ -3435,6 +3435,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       if(reqCancelBtn) reqCancelBtn.addEventListener('click', function(){
         askConfirm('Request cancellation of REQ-'+r.ref+'? Dispatch will need to confirm before it\'s actually canceled — reach out to them directly if it\'s urgent.', function(){
           r.cancelRequested = {at: now()};
+          r.editedAt = Date.now(); try{ if(window.__pxShareRequest) window.__pxShareRequest(r); }catch(x){}   // send it to dispatch's screens too
           persistData();
           renderAll();
         }, 'Request cancellation');
@@ -3442,6 +3443,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       var withdrawBtn = card.querySelector('.withdraw-cancel-btn');
       if(withdrawBtn) withdrawBtn.addEventListener('click', function(){
         r.cancelRequested = null;
+        r.editedAt = Date.now(); try{ if(window.__pxShareRequest) window.__pxShareRequest(r); }catch(x){}
         persistData();
         renderAll();
       });
@@ -3540,6 +3542,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         askConfirm('Confirm cancellation of REQ-'+r.ref+' for '+(r.shipperName||'this shipper')+'?', function(){
           r.status = 'canceled';
           r.cancelRequested.approvedAt = now();
+          r.editedAt = Date.now(); try{ if(window.__pxShareRequest) window.__pxShareRequest(r); }catch(x){}   // let the client's screen know
           selectedReqIds = selectedReqIds.filter(function(x){return x!==id;});
           persistData();
           renderAll();
@@ -3551,6 +3554,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         var id = btn.getAttribute('data-id'); var r = requests.find(function(x){return x.id===id;});
         if(!r) return;
         r.cancelRequested = null;
+        r.editedAt = Date.now(); try{ if(window.__pxShareRequest) window.__pxShareRequest(r); }catch(x){}
         persistData();
         renderAll();
       });
@@ -4861,6 +4865,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         askConfirm('Confirm cancellation of REQ-'+r.ref+' for '+(r.shipperName||'this shipper')+'? Remember to also remove their stop from the truck or cancel it if they were the only one on it.', function(){
           r.status = 'canceled';
           r.cancelRequested.approvedAt = now();
+          r.editedAt = Date.now(); try{ if(window.__pxShareRequest) window.__pxShareRequest(r); }catch(x){}
           persistData();
           renderAll();
         }, 'Approve cancellation');
@@ -4871,6 +4876,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         var id=btn.getAttribute('data-id'); var r = requests.find(function(x){return x.id===id;});
         if(!r) return;
         r.cancelRequested = null;
+        r.editedAt = Date.now(); try{ if(window.__pxShareRequest) window.__pxShareRequest(r); }catch(x){}
         persistData();
         renderAll();
       });
@@ -8959,7 +8965,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       if(!existing){ req.ref = nextReqRef++; requests.unshift(req); changed = true; return; }
       if((req.editedAt||0) > (existing.editedAt||0)){
         var prev = (existing.stops||[]).map(function(s){ return Object.assign({}, s); });
-        ['stops','weight','equip','units','unitLines','orderDate','requestedDeliveryDate','contactName','contactPhone','contactEmail','direction','openToPiggyback','estMiles','rateEstimate','editedAt'].forEach(function(k){ existing[k] = req[k]; });
+        ['stops','weight','equip','units','unitLines','orderDate','requestedDeliveryDate','contactName','contactPhone','contactEmail','direction','openToPiggyback','estMiles','rateEstimate','tripType','returnAddress','returnMiles','cancelRequested','editedAt'].forEach(function(k){ if(k in req) existing[k] = req[k]; });
         if(req.status==='canceled') existing.status = 'canceled';
         existing.__prevStops = prev;
         if(existing.status!=='canceled') pxPushRequestToLoad(existing);
@@ -11647,7 +11653,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261203-101729';   // changes with every new index.html
+  var PX_BUILD = '20261203-104811';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
