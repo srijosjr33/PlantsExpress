@@ -695,6 +695,7 @@
   #pxTrack .tk-ban.next{background:#E6F1FB;color:#0C447C;font-size:17px;border:2px solid #378ADD;}
   #pxTrack .tk-ban.queue{background:#F1EFE8;color:#2C2C2A;}
 .px-stop-done{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:999px;background:#3B6D11;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.03em;vertical-align:1px;}
+.lr-stop.lr-ret{border-left:4px solid #EF9F27;} .lr-ret-note{font-size:11.5px;color:var(--text-dim);margin:-2px 0 8px;}
 </style>
 <style>
 .brand .mark.px-big-name{font-size:32px !important;line-height:1.05;letter-spacing:0.01em;}
@@ -1161,6 +1162,7 @@
               <a id="lrMapsLink" href="https://www.google.com/maps/dir/" target="_blank" rel="noopener" style="font-size:12px;font-weight:600;color:var(--accent);">Get total miles on Google Maps ↗</a>
               <div style="font-size:10.5px;color:var(--text-dim);margin:2px 0 10px;">Opens your whole route, in stop order, in a new tab. Read the total miles there and enter them above.</div>
               <div class="calc-row"><span>Line haul — <span id="lrcLhMiles">0</span> mi × $<span id="lrcRpm">0.00</span>/mi</span><span class="mono" id="lrcLineHaul">$0.00</span></div>
+              <div class="calc-row" id="lrcDhRow" style="display:none;"><span>Return leg (dead head) — <span id="lrcDhMiles">0</span> mi × $<span id="lrcDhRate">0.00</span>/mi</span><span class="mono" id="lrcDh">$0.00</span></div>
               <div class="calc-row"><span>Fuel surcharge — <span id="lrcMiles">0</span> mi × $<span id="lrcFuelRate">0.00</span>/mi</span><span class="mono" id="lrcFuel">$0.00</span></div>
               <div class="calc-row"><span>Service fee — <span id="lrcFeePct">15</span>%</span><span class="mono" id="lrcFee">$0.00</span></div>
               <div class="calc-row calc-total"><span>Estimated total</span><span class="mono" id="lrcTotal">$0.00</span></div>
@@ -2949,13 +2951,14 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   document.querySelectorAll('#lrDirBar .dirbtn').forEach(function(b){ b.addEventListener('click', function(){ lrSetDirection(b.getAttribute('data-lrdir')); }); });
   function lrSortStops(){
     var picks = lrStops.filter(function(x){ return x.type==='pickup'; });
-    var dels = lrStops.filter(function(x){ return x.type!=='pickup'; });
+    var dels = lrStops.filter(function(x){ return x.type==='delivery'; }), rets = lrStops.filter(function(x){ return x.type==='return'; });
     var withMiles = dels.filter(function(x){ return !isNaN(parseFloat(x.miles)); });
     var noMiles = dels.filter(function(x){ return isNaN(parseFloat(x.miles)); });
     withMiles.sort(function(a,b){ var d = parseFloat(a.miles) - parseFloat(b.miles); return lrTripType==='round' ? -d : d; });
-    lrStops = picks.concat(withMiles, noMiles);
+    lrStops = picks.concat(withMiles, noMiles, rets);   // the return leg always goes last
   }
   function lrLegUrl(stop){
+    if(stop && stop.type==='return'){ var outs = lrStops.filter(function(x){ return x.type!=='return'; }); var last = outs[outs.length-1]; return (last && buildMapsUrl([last, stop])) || 'https://www.google.com/maps/dir/'; }
     var pick = lrStops.find(function(x){ return x.type==='pickup'; });
     return (pick && buildMapsUrl([pick, stop])) || 'https://www.google.com/maps/dir/';
   }
@@ -2971,16 +2974,18 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
           s.lines.map(function(l, j){ return '<tr><td><input data-s="'+i+'" data-l="'+j+'" data-f="gallons" value="'+lrEsc(l.gallons)+'" type="number" min="0" placeholder="3"></td><td><input data-s="'+i+'" data-l="'+j+'" data-f="qty" value="'+lrEsc(l.qty)+'" type="number" min="0" placeholder="100"></td><td class="mono" style="text-align:right;" data-units="'+i+'-'+j+'">'+((parseFloat(l.gallons)||0)*(parseFloat(l.qty)||0)).toLocaleString('en-US')+'</td><td style="text-align:right;">'+(s.lines.length>1?'<button type="button" class="btn ghost small" data-rmline="'+i+'-'+j+'">×</button>':'')+'</td></tr>'; }).join('')+
           '</tbody></table><button type="button" class="btn ghost small" data-addline="'+i+'" style="width:100%;margin-top:6px;">+ Add plant line</button>'+
           '<div class="calc-row" style="margin-top:6px;"><span>Stop total shipping units</span><span class="mono" data-stopunits="'+i+'">'+lrStopUnits(s).toLocaleString('en-US')+'</span></div></div>' : '';
-      return '<div class="lr-stop"><div class="lr-stop-head"><b>Stop '+(i+1)+'</b>'+
-        '<select data-s="'+i+'" data-f="type"><option value="pickup"'+(s.type==='pickup'?' selected':'')+'>Pickup</option><option value="delivery"'+(s.type==='delivery'?' selected':'')+'>Delivery</option></select>'+
+      return '<div class="lr-stop'+(s.type==='return'?' lr-ret':'')+'"><div class="lr-stop-head"><b>'+(s.type==='return' ? '↩ Return leg' : 'Stop '+(i+1))+'</b>'+
+        '<select data-s="'+i+'" data-f="type"><option value="pickup"'+(s.type==='pickup'?' selected':'')+'>Pickup</option><option value="delivery"'+(s.type==='delivery'?' selected':'')+'>Delivery</option><option value="return"'+(s.type==='return'?' selected':'')+'>Return leg</option></select>'+
         (lrStops.length>2 ? '<button type="button" class="btn ghost small" data-rmstop="'+i+'" style="margin-left:auto;">Remove</button>' : '')+'</div>'+
-        '<div class="field"><label>Company</label><input data-s="'+i+'" data-f="company" value="'+lrEsc(s.company)+'" placeholder="'+(s.type==='pickup'?'Shipper name':'Company')+'"></div>'+
+        (s.type==='return' ? '<div class="lr-ret-note">Where the truck heads back to, empty, after the last stop. Used for the dead head miles.</div>' : '')+
+        '<div class="field"><label>'+(s.type==='return'?'Returning to':'Company')+'</label><input data-s="'+i+'" data-f="company" value="'+lrEsc(s.company)+'" placeholder="'+(s.type==='pickup'?'Shipper name':(s.type==='return'?'e.g. your yard':'Company'))+'"></div>'+
         '<div class="field"><label>Street address</label><input data-s="'+i+'" data-f="address" value="'+lrEsc(s.address)+'" placeholder="Street address"></div>'+
         '<div class="field-row" style="grid-template-columns:1.6fr 0.7fr 1fr;"><div class="field"><label>City</label><input data-s="'+i+'" data-f="city" value="'+lrEsc(s.city)+'" placeholder="City"></div>'+
         '<div class="field"><label>ST</label><input data-s="'+i+'" data-f="state" value="'+lrEsc(s.state)+'" placeholder="ST" maxlength="2"></div>'+
         '<div class="field"><label>Zip</label><input data-s="'+i+'" data-f="zip" value="'+lrEsc(s.zip)+'" placeholder="Zip" maxlength="10"></div></div>'+
+        (s.type==='return' ? '<div class="field"><label>Miles back (empty) — from the last stop</label><input data-s="'+i+'" data-f="miles" value="'+lrEsc(s.miles)+'" type="number" min="0" placeholder="e.g. 120"><a href="'+lrEsc(lrLegUrl(s))+'" target="_blank" rel="noopener" style="font-size:11px;color:var(--accent);">Last stop → here on Google Maps ↗</a></div>' :
         '<div class="field-row"><div class="field"><label>'+(s.type==='pickup'?'Pickup date':'Delivery date')+'</label><input data-s="'+i+'" data-f="date" value="'+lrEsc(s.date)+'" type="date"></div>'+
-        (s.type==='delivery' ? '<div class="field"><label>Miles from pickup</label><input data-s="'+i+'" data-f="miles" value="'+lrEsc(s.miles)+'" type="number" min="0" placeholder="e.g. 85"><a href="'+lrEsc(lrLegUrl(s))+'" target="_blank" rel="noopener" style="font-size:11px;color:var(--accent);">Look up on Google Maps ↗</a></div>' : '<div class="field"></div>')+'</div>'+
+        (s.type==='delivery' ? '<div class="field"><label>Miles from pickup</label><input data-s="'+i+'" data-f="miles" value="'+lrEsc(s.miles)+'" type="number" min="0" placeholder="e.g. 85"><a href="'+lrEsc(lrLegUrl(s))+'" target="_blank" rel="noopener" style="font-size:11px;color:var(--accent);">Look up on Google Maps ↗</a></div>' : '<div class="field"></div>')+'</div>')+
         lines+'</div>';
     }).join('');
     lrUpdateTotals();
@@ -2998,18 +3003,22 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var fuelRate = fuelRateForEquip(equip);
     var stopCount = lrStops.filter(function(s){ return s.type==='delivery'; }).length;
     var lhMiles = miles;
-    var lineHaul = lhMiles * rpm, fuel = miles * fuelRate;
-    var cost = lineHaul + fuel, fee = cost * marginPct/100, total = cost + fee;
+    var retMiles = lrStops.reduce(function(a, x){ return a + (x.type==='return' ? (parseFloat(x.miles)||0) : 0); }, 0);
+    var hasRet = lrStops.some(function(x){ return x.type==='return'; });
+    var dhRate = rpm * dhPct/100, deadhead = retMiles * dhRate;   // same dead head math dispatch uses: rate × 30% for the empty miles back
+    var lineHaul = lhMiles * rpm, fuel = (miles + retMiles) * fuelRate;
+    var cost = lineHaul + fuel + deadhead, fee = cost * marginPct/100, total = cost + fee;
     var m = function(n){ return '$'+n.toFixed(2); };
     var set = function(id, v){ document.getElementById(id).textContent = v; };
     set('lrcLhMiles', lhMiles); set('lrcRpm', rpm.toFixed(2)); set('lrcLineHaul', m(lineHaul));
-    set('lrcMiles', miles); set('lrcFuelRate', fuelRate.toFixed(2)); set('lrcFuel', m(fuel));
+    set('lrcMiles', miles + retMiles); set('lrcFuelRate', fuelRate.toFixed(2)); set('lrcFuel', m(fuel));
+    var dhRow = document.getElementById('lrcDhRow'); if(dhRow){ dhRow.style.display = hasRet ? '' : 'none'; set('lrcDhMiles', retMiles); set('lrcDhRate', dhRate.toFixed(2)); set('lrcDh', m(deadhead)); }
     set('lrcFee', m(fee)); set('lrcFeePct', marginPct); set('lrcTotal', m(total));
-    var route = lrStops.slice();
+    var route = lrStops.filter(function(x){ return x.type!=='return'; });   // "Trip miles" = the loaded trip; the return leg has its own miles box
     if(lrTripType==='round'){ var firstPick = lrStops.find(function(x){ return x.type==='pickup'; }); if(firstPick) route.push(firstPick); }
     var url = buildMapsUrl(route), a = document.getElementById('lrMapsLink');
     a.href = url || 'https://www.google.com/maps/dir/';
-    return {miles:miles, total:total};
+    return {miles:miles, total:total, retMiles:retMiles};
   }
   document.getElementById('lrStopList').addEventListener('input', function(e){
     var t = e.target, i = t.getAttribute('data-s'); if(i==null) return;
@@ -3024,13 +3033,38 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     s[f] = f==='state' ? t.value.toUpperCase() : t.value;
     lrCalcEstimate();
   });
+  // Re-draw the stops (they may re-sort) WITHOUT losing the box the person just tabbed or clicked into.
+  // Before, pressing Tab out of a stop's address or city re-drew the list and sent the cursor back to the top of the page.
+  function lrRerenderKeepFocus(){
+    setTimeout(function(){
+      var a = document.activeElement, box = document.getElementById('lrStopList'), key = null;
+      if(a && box && box.contains(a)){
+        var si = a.getAttribute('data-s');
+        key = {stop: si!=null ? lrStops[+si] : null, f: a.getAttribute('data-f'), l: a.getAttribute('data-l'),
+          attr: ['data-addline','data-rmline','data-rmstop'].filter(function(x){ return a.hasAttribute(x); })[0] || null, tag: a.tagName};
+        if(key.attr){ var v = a.getAttribute(key.attr), n = parseInt(v,10); key.stop = lrStops[n]; key.rest = String(v).indexOf('-')>-1 ? String(v).split('-')[1] : null; }
+      }
+      lrSortStops(); renderLrStops();
+      if(!key || !key.stop) return;
+      var ni = lrStops.indexOf(key.stop); if(ni<0) return;
+      var sel;
+      if(key.attr) sel = '['+key.attr+'="'+ni+(key.rest!=null ? '-'+key.rest : '')+'"]';
+      else if(key.f) sel = '[data-s="'+ni+'"][data-f="'+key.f+'"]'+(key.l!=null ? '[data-l="'+key.l+'"]' : ':not([data-l])');
+      else if(key.tag==='A') sel = null;
+      var el = sel ? box.querySelector(sel) : null;
+      if(!el && key.tag==='A'){ var st = box.querySelectorAll('.lr-stop')[ni]; el = st && st.querySelector('a'); }
+      if(el){ try{ el.focus(); if(el.select && el.tagName==='INPUT' && el.type!=='date') el.select(); }catch(x){} }
+    }, 0);
+  }
   document.getElementById('lrStopList').addEventListener('change', function(e){
     var t = e.target;
-    if(t.getAttribute('data-f')==='miles' || t.getAttribute('data-f')==='city' || t.getAttribute('data-f')==='state' || t.getAttribute('data-f')==='address'){ lrSortStops(); renderLrStops(); return; }
+    if(t.getAttribute('data-f')==='miles' || t.getAttribute('data-f')==='city' || t.getAttribute('data-f')==='state' || t.getAttribute('data-f')==='address'){ lrRerenderKeepFocus(); return; }
     if(t.getAttribute('data-f')!=='type') return;
-    var s = lrStops[+t.getAttribute('data-s')]; s.type = t.value;
+    var s = lrStops[+t.getAttribute('data-s')];
+    if(t.value==='return' && lrStops.some(function(x){ return x!==s && x.type==='return'; })){ alert('This request already has a return leg.'); t.value = s.type; return; }
+    s.type = t.value;
     if(s.type==='delivery' && !s.lines.length) s.lines = [{gallons:'', qty:''}];
-    if(s.type==='pickup') s.lines = [];
+    if(s.type==='pickup' || s.type==='return') s.lines = [];
     lrSortStops(); renderLrStops();
   });
   document.getElementById('lrStopList').addEventListener('click', function(e){
@@ -3062,7 +3096,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     set('lr-company', r.shipperName); set('lr-orderdate', r.orderDate); set('lr-deliverydate', r.requestedDeliveryDate);
     set('lr-weight', r.weight); set('lr-contactname', r.contactName); set('lr-phone', r.contactPhone); set('lr-email', r.contactEmail);
     set('lr-equip', r.equip || 'Dry Van'); set('lr-miles', r.estMiles);
-    lrStops = (r.stops||[]).filter(function(st){ return !st.isReturnStop; }).map(function(st){
+    lrStops = (r.stops||[]).map(function(st){
+      if(st.isReturnStop) return {type:'return', company:st.company||'', address:st.address||'', city:st.city||'', state:st.state||'', zip:st.zip||'', date:'', miles:st.miles||r.returnMiles||'', lines:[]};
       var lines = (st.unitLines||[]).map(function(l){ return {gallons:l.gallons, qty:l.qty}; });
       if(st.type==='delivery' && !lines.length) lines = [{gallons:'', qty:''}];
       return {type:st.type, company:st.company||'', address:st.address||'', city:st.city||'', state:st.state||'', zip:st.zip||'', date:st.date||'', miles:st.miles||'', lines: st.type==='delivery' ? lines : []};
@@ -3269,6 +3304,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       if(!deliveryDate2){ hint.textContent = 'Add a requested delivery date.'; return; }
       var est = lrCalcEstimate();
       var reqStops = lrStops.map(function(st){
+        if(st.type==='return') return {type:'delivery', isReturnStop:true, company:st.company||'', address:st.address||'', city:st.city||'', state:(st.state||'').toUpperCase(), zip:st.zip||'', date:'', time:'', notes:'Return leg', units:0, miles:st.miles||''};
         var o = {type:st.type, company:st.company||(st.type==='delivery'?company:''), address:st.address, city:st.city, state:(st.state||'').toUpperCase(), zip:st.zip, date:st.date || (st.type==='delivery'?deliveryDate2:''), time:'', notes:''};
         if(st.type==='delivery'){ o.units = lrStopUnits(st); o.unitLines = st.lines.filter(function(l){ return l.gallons||l.qty; }).map(function(l){ return {gallons:l.gallons, qty:l.qty}; }); }
         return o;
@@ -3278,8 +3314,9 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         id:uid(), ref:nextReqRef++, shipperName:company, status:'pending', createdAt: now(),
         stops: reqStops,
         weight:weight2, equip:document.getElementById('lr-equip').value, notes:'', estMiles: est.miles || '', units: lrTotalUnits(),
-        unitLines: allLines, orderType:'multistop', tripType: lrTripType==='round' ? 'return' : 'direct',
-        returnAddress: lrTripType==='round' ? (function(){ var pk = lrStops.find(function(x){ return x.type==='pickup'; }) || {}; return {company:pk.company||'', address:pk.address||'', city:pk.city||'', state:(pk.state||'').toUpperCase()}; })() : null,
+        unitLines: allLines, orderType:'multistop', tripType: (lrTripType==='round' || lrStops.some(function(x){ return x.type==='return'; })) ? 'return' : 'direct',
+        returnMiles: est.retMiles || '',
+        returnAddress: lrStops.some(function(x){ return x.type==='return'; }) ? (function(){ var rt = lrStops.find(function(x){ return x.type==='return'; }); return {company:rt.company||'', address:rt.address||'', city:rt.city||'', state:(rt.state||'').toUpperCase(), zip:rt.zip||''}; })() : lrTripType==='round' ? (function(){ var pk = lrStops.find(function(x){ return x.type==='pickup'; }) || {}; return {company:pk.company||'', address:pk.address||'', city:pk.city||'', state:(pk.state||'').toUpperCase()}; })() : null,
         orderDate:orderDate2, requestedDeliveryDate:deliveryDate2, contactName:contactName2, contactPhone:phone2, contactEmail:email2,
         direction: lrDirection,
         openToPiggyback: lrCombineType==='multistop', rateEstimate: Math.round(est.total*100)/100
@@ -3290,7 +3327,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
           var lk = lrReqLock(ex);
           if(lk.locked){ hint.textContent = 'This order is locked — the truck is already loading. Call dispatch to make changes.'; return; }
           var prevStops = (ex.stops||[]).map(function(st){ return Object.assign({}, st); });
-          ['stops','weight','equip','estMiles','units','unitLines','orderDate','requestedDeliveryDate','contactName','contactPhone','contactEmail','direction','openToPiggyback','rateEstimate'].forEach(function(k){ ex[k] = req[k]; });
+          ['stops','weight','equip','estMiles','units','unitLines','tripType','returnAddress','returnMiles','orderDate','requestedDeliveryDate','contactName','contactPhone','contactEmail','direction','openToPiggyback','rateEstimate'].forEach(function(k){ ex[k] = req[k]; });
           ex.editedAt = Date.now();
           ex.__prevStops = prevStops; pxPushRequestToLoad(ex); delete ex.__prevStops;
           persistData();
@@ -3744,6 +3781,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     draftStops = [];
     picked.forEach(function(r){
       r.stops.forEach(function(s, i){
+        if(s.isReturnStop) return;   // the client's return leg becomes the truck's return stop below, not a delivery
         var stopCopy = Object.assign({}, s);
         if(i===0 && r.notes && !stopCopy.notes){ stopCopy.notes = r.notes; }
         stopCopy.shipperName = r.shipperName;
@@ -3765,6 +3803,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       document.getElementById('f-return-state').value = '';
     }
     applyDispatchTripType(returnReq ? 'return' : 'direct');
+    if(returnReq && returnReq.returnMiles){ try{ var rmEl = document.getElementById('f-return-miles'), lmEl = document.getElementById('f-loaded-miles'); if(rmEl && !rmEl.value) rmEl.value = returnReq.returnMiles; if(lmEl && !lmEl.value && returnReq.estMiles) lmEl.value = returnReq.estMiles; retMilesSync(); }catch(e){} }
     document.getElementById('f-shipper').value = picked.map(function(r){return r.shipperName;}).join(', ');
     document.getElementById('f-weight').value = Math.round(picked.reduce(function(s,r){return s+(parseFloat(r.weight)||0);},0)*100)/100;
     document.getElementById('f-equip').value = picked[0].equip;
@@ -4030,7 +4069,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var esc = function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
     panel.innerHTML = '<div style="font-size:11.5px;color:var(--text-dim);margin-bottom:8px;">Book a Truck requests marked <b>Multi Stop</b> (shared truck) that haven\u2019t been scheduled yet.</div>'+
       (list.length ? list.map(function(r){
-        var picks = (r.stops||[]).filter(function(s){ return s.type==='pickup'; }), dels = (r.stops||[]).filter(function(s){ return s.type==='delivery'; });
+        var picks = (r.stops||[]).filter(function(s){ return s.type==='pickup'; }), dels = (r.stops||[]).filter(function(s){ return s.type==='delivery' && !s.isReturnStop; });
         var place = function(s){ return [s.city, s.state].filter(Boolean).join(', ') || '—'; };
         return '<div class="add-req-row"><div><b>'+esc(r.shipperName)+'</b> · REQ-'+esc(r.ref)+'<div style="font-size:11.5px;color:var(--text-dim);">'+
           esc(picks.map(place).join(' / ') || '—')+' → '+esc(dels.map(place).join(' → '))+' · '+Number(r.units||0).toLocaleString('en-US')+' SU · '+(r.weight?Number(r.weight).toLocaleString('en-US')+' lbs · ':'')+
@@ -4045,7 +4084,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   document.getElementById('penderAddReqPanel').addEventListener('click', function(e){
     var b = e.target.closest('button[data-addreq]'); if(!b) return;
     var r = requests.find(function(x){ return x.id===b.getAttribute('data-addreq'); }); if(!r) return;
-    var stops = (r.stops||[]).filter(function(s){ return s.city || s.address || s.company; }).map(function(s){
+    var stops = (r.stops||[]).filter(function(s){ return !s.isReturnStop && (s.city || s.address || s.company); }).map(function(s){
       var c = Object.assign({}, s); c.orderId = r.id; c.shipperName = r.shipperName; delete c.locked; delete c.isReturnStop; return c;
     });
     var dels = stops.filter(function(s){ return s.type==='delivery'; });
@@ -10250,7 +10289,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       rows = items;
     } else {
       rows = rq.map(function(r){
-        var picks = (r.stops||[]).filter(function(s){ return s.type==='pickup'; }), dels = (r.stops||[]).filter(function(s){ return s.type==='delivery'; });
+        var picks = (r.stops||[]).filter(function(s){ return s.type==='pickup'; }), dels = (r.stops||[]).filter(function(s){ return s.type==='delivery' && !s.isReturnStop; });
         var bits = ['Pickup '+(picks.map(place).join(' / ') || '—')+' → '+(dels.map(place).join(' → ') || '—')];
         if(r.units) bits.push(Number(r.units).toLocaleString('en-US')+' SU');
         if(r.weight) bits.push(Number(r.weight).toLocaleString('en-US')+' lbs');
@@ -10279,7 +10318,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(pxaOnTruck(id)) return;
     var r = (kind==='dlog' ? deliveryLogOrders : requests).find(function(x){ return x.id===id; }); if(!r) return;
     var isBack = !!window.__isPenderBuild && window.__loadDirection==='backhaul';
-    var stops = (r.stops||[]).filter(function(s){ return s.city || s.address || s.company; }).map(function(s){
+    var stops = (r.stops||[]).filter(function(s){ return !s.isReturnStop && (s.city || s.address || s.company); }).map(function(s){
       var c = Object.assign({}, s); c.orderId = r.id; c.shipperName = r.shipperName; delete c.locked; delete c.isReturnStop;
       if(kind==='dlog'){ c.units = r.units || 0; if(window.__isPenderBuild) c.type = isBack ? 'pickup' : 'delivery'; else if(!c.type) c.type = 'delivery'; }
       return c;
@@ -11608,7 +11647,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261201-144409';   // changes with every new index.html
+  var PX_BUILD = '20261203-101729';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
