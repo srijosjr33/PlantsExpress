@@ -1157,12 +1157,13 @@
             <div class="panel" style="background:var(--panel-2);padding:12px 14px;margin-bottom:13px;">
               <div class="field-row">
                 <div class="field"><label for="lr-equip">Equipment</label><select id="lr-equip"><option value="26' Box Truck">Box truck (24'-26')</option><option value="Dry Van" selected>Truck &amp; Dry-van</option><option value="Reefer">Reefer</option><option value="Flatbed">Flatbed</option><option value="Step Deck">Step Deck</option><option value="Power Only">Power Only</option><option value="Sprinter Van">Sprinter Van</option></select></div>
-                <div class="field"><label for="lr-miles">Trip miles</label><input id="lr-miles" type="number" min="0" placeholder="e.g. 412"></div>
+                <div class="field"><label for="lr-miles">Trip miles</label><input id="lr-miles" type="number" min="0" placeholder="e.g. 412"><div id="lrMilesHint" style="font-size:10.5px;color:var(--text-dim);margin-top:3px;"></div></div>
               </div>
               <a id="lrMapsLink" href="https://www.google.com/maps/dir/" target="_blank" rel="noopener" style="font-size:12px;font-weight:600;color:var(--accent);">Get total miles on Google Maps ↗</a>
-              <div style="font-size:10.5px;color:var(--text-dim);margin:2px 0 10px;">Opens your whole route, in stop order, in a new tab. Read the total miles there and enter them above.</div>
+              <div style="font-size:10.5px;color:var(--text-dim);margin:2px 0 10px;">Opens your whole route, in stop order, in a new tab. Trip miles add themselves up from your stops — or type the total from Google Maps in the box to use that instead.</div>
               <div class="calc-row"><span>Line haul — <span id="lrcLhMiles">0</span> mi × $<span id="lrcRpm">0.00</span>/mi</span><span class="mono" id="lrcLineHaul">$0.00</span></div>
-              <div class="calc-row" id="lrcDhRow" style="display:none;"><span>Return leg (dead head) — <span id="lrcDhMiles">0</span> mi × $<span id="lrcDhRate">0.00</span>/mi</span><span class="mono" id="lrcDh">$0.00</span></div>
+              <div class="calc-row"><span>Stop fee — <span id="lrcStops">0</span> stop(s) × $<span id="lrcPerStop">0.00</span></span><span class="mono" id="lrcStopFee">$0.00</span></div>
+              <div class="calc-row" id="lrcDhRow" style="display:none;"><span>Return leg (dead head) — <span id="lrcDhMiles">0</span> mi × <span id="lrcDhPct">0</span>% of $<span id="lrcDhRpm">0.00</span>/mi = $<span id="lrcDhRate">0.00</span>/mi</span><span class="mono" id="lrcDh">$0.00</span></div>
               <div class="calc-row"><span>Fuel surcharge — <span id="lrcMiles">0</span> mi × $<span id="lrcFuelRate">0.00</span>/mi</span><span class="mono" id="lrcFuel">$0.00</span></div>
               <div class="calc-row"><span>Service fee — <span id="lrcFeePct">15</span>%</span><span class="mono" id="lrcFee">$0.00</span></div>
               <div class="calc-row calc-total"><span>Estimated total</span><span class="mono" id="lrcTotal">$0.00</span></div>
@@ -2996,29 +2997,42 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     document.getElementById('lrUnitsPct').textContent = ((total/TRUCK_UNIT_CAPACITY)*100).toFixed(1)+'% of the '+TRUCK_UNIT_CAPACITY.toLocaleString('en-US')+'-unit truck capacity';
     lrCalcEstimate();
   }
+  // Trip miles fill themselves in from the stops: out to the furthest delivery + the return leg back.
+  // Typing your own number in Trip miles takes over; clearing the box goes back to the automatic total.
+  var lrMilesManual = false;
+  function lrAutoMiles(){
+    var out = 0, ret = 0;
+    lrStops.forEach(function(x){ var m = parseFloat(x.miles)||0; if(x.type==='delivery') out = Math.max(out, m); else if(x.type==='return') ret += m; });
+    var el = document.getElementById('lr-miles'), hint = document.getElementById('lrMilesHint'); if(!el) return;
+    if(lrMilesManual){ if(hint) hint.textContent = 'Typed in by you — clear the box to add it up from the stops again.'; return; }
+    el.value = (out||ret) ? (out+ret) : '';
+    if(hint) hint.textContent = (out||ret) ? 'Added up from your stops: '+out+' mi out'+(ret ? ' + '+ret+' mi back' : '') : 'Fills in by itself as you enter each stop’s miles.';
+  }
   function lrCalcEstimate(){
     var equip = document.getElementById('lr-equip').value;
+    try{ lrAutoMiles(); }catch(e){}
     var miles = parseFloat(document.getElementById('lr-miles').value) || 0;
-    var rpm = equipRate(equip), perStop = 30, dhPct = 30, dhMiles = 175, marginPct = pxDefaultMargin();
+    var rpm = equipRate(equip), perStop = pxDefaultPerStop(), dhPct = pxDefaultDeadheadPct(), dhMiles = 175, marginPct = pxDefaultMargin();   // all from Admin → Rates
     var fuelRate = fuelRateForEquip(equip);
     var stopCount = lrStops.filter(function(s){ return s.type==='delivery'; }).length;
-    var lhMiles = miles;
     var retMiles = lrStops.reduce(function(a, x){ return a + (x.type==='return' ? (parseFloat(x.miles)||0) : 0); }, 0);
     var hasRet = lrStops.some(function(x){ return x.type==='return'; });
-    var dhRate = rpm * dhPct/100, deadhead = retMiles * dhRate;   // same dead head math dispatch uses: rate × 30% for the empty miles back
-    var lineHaul = lhMiles * rpm, fuel = (miles + retMiles) * fuelRate;
-    var cost = lineHaul + fuel + deadhead, fee = cost * marginPct/100, total = cost + fee;
+    var lhMiles = Math.max(0, miles - retMiles);   // Trip miles include the return leg (same as dispatch's truck builder)
+    var dhRate = rpm * dhPct/100, deadhead = retMiles * dhRate;   // same dead head math dispatch uses: rate × the Admin dead head % for the empty miles back
+    var lineHaul = lhMiles * rpm, fuel = miles * fuelRate, stopFee = stopCount * perStop;
+    var cost = lineHaul + stopFee + fuel + deadhead, fee = cost * marginPct/100, total = cost + fee;
     var m = function(n){ return '$'+n.toFixed(2); };
     var set = function(id, v){ document.getElementById(id).textContent = v; };
+    set('lrcStops', stopCount); set('lrcPerStop', perStop.toFixed(2)); set('lrcStopFee', m(stopFee));
     set('lrcLhMiles', lhMiles); set('lrcRpm', rpm.toFixed(2)); set('lrcLineHaul', m(lineHaul));
-    set('lrcMiles', miles + retMiles); set('lrcFuelRate', fuelRate.toFixed(2)); set('lrcFuel', m(fuel));
-    var dhRow = document.getElementById('lrcDhRow'); if(dhRow){ dhRow.style.display = hasRet ? '' : 'none'; set('lrcDhMiles', retMiles); set('lrcDhRate', dhRate.toFixed(2)); set('lrcDh', m(deadhead)); }
+    set('lrcMiles', miles); set('lrcFuelRate', fuelRate.toFixed(2)); set('lrcFuel', m(fuel));
+    var dhRow = document.getElementById('lrcDhRow'); if(dhRow){ dhRow.style.display = hasRet ? '' : 'none'; set('lrcDhMiles', retMiles); set('lrcDhRate', dhRate.toFixed(2)); set('lrcDhPct', dhPct); set('lrcDhRpm', rpm.toFixed(2)); set('lrcDh', m(deadhead)); }
     set('lrcFee', m(fee)); set('lrcFeePct', marginPct); set('lrcTotal', m(total));
     var route = lrStops.filter(function(x){ return x.type!=='return'; });   // "Trip miles" = the loaded trip; the return leg has its own miles box
     if(lrTripType==='round'){ var firstPick = lrStops.find(function(x){ return x.type==='pickup'; }); if(firstPick) route.push(firstPick); }
     var url = buildMapsUrl(route), a = document.getElementById('lrMapsLink');
     a.href = url || 'https://www.google.com/maps/dir/';
-    return {miles:miles, total:total, retMiles:retMiles};
+    return {miles:lhMiles, total:total, retMiles:retMiles};
   }
   document.getElementById('lrStopList').addEventListener('input', function(e){
     var t = e.target, i = t.getAttribute('data-s'); if(i==null) return;
@@ -3075,7 +3089,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   });
   document.getElementById('lrAddStop').addEventListener('click', function(){ lrStops.push(lrNewStop('delivery')); renderLrStops(); });
   document.getElementById('lr-equip').addEventListener('change', lrCalcEstimate);
-  document.getElementById('lr-miles').addEventListener('input', lrCalcEstimate);
+  document.getElementById('lr-miles').addEventListener('input', function(){ lrMilesManual = this.value!==''; lrCalcEstimate(); });
   /* --- Book a Truck: companies can edit their request until its load hits Loading --- */
   window.__lrEditingId = null;
   function lrReqLock(r){
@@ -3095,7 +3109,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var set = function(id, v){ var el = document.getElementById(id); if(el) el.value = v==null ? '' : v; };
     set('lr-company', r.shipperName); set('lr-orderdate', r.orderDate); set('lr-deliverydate', r.requestedDeliveryDate);
     set('lr-weight', r.weight); set('lr-contactname', r.contactName); set('lr-phone', r.contactPhone); set('lr-email', r.contactEmail);
-    set('lr-equip', r.equip || 'Dry Van'); set('lr-miles', r.estMiles);
+    set('lr-equip', r.equip || 'Dry Van'); set('lr-miles', (parseFloat(r.estMiles)||0) + (parseFloat(r.returnMiles)||0) || ''); lrMilesManual = false;
     lrStops = (r.stops||[]).map(function(st){
       if(st.isReturnStop) return {type:'return', company:st.company||'', address:st.address||'', city:st.city||'', state:st.state||'', zip:st.zip||'', date:'', miles:st.miles||r.returnMiles||'', lines:[]};
       var lines = (st.unitLines||[]).map(function(l){ return {gallons:l.gallons, qty:l.qty}; });
@@ -3206,7 +3220,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   });
   lrResetStops();
   function resetShipperForm(){
-    try{ document.getElementById('lr-miles').value=''; document.getElementById('lr-equip').value='Dry Van'; lrResetStops(); }catch(e){}
+    try{ lrMilesManual = false; document.getElementById('lr-miles').value=''; document.getElementById('lr-equip').value='Dry Van'; lrResetStops(); }catch(e){}
     document.getElementById('lr-orderdate').value = new Date().toISOString().slice(0,10);
     document.getElementById('lr-deliverydate').value = '';
     document.getElementById('lr-company').value = '';
@@ -11671,7 +11685,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261203-120514';   // changes with every new index.html
+  var PX_BUILD = '20261203-124141';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
