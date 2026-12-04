@@ -5348,8 +5348,11 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   function buildBOLHtml(load){
     var e = function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
     var backhaul = load.direction==='backhaul';
-    var rows = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked && (backhaul ? s.type==='pickup' : s.type==='delivery'); });
-    if(!backhaul){ var bhExtra = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked && s.type==='pickup'; }).map(function(s, k){ var x = Object.assign({}, s); x.__bh = true; if(k===0) x.__bhFirst = true; return x; }); rows = rows.concat(bhExtra); }
+    var direct = load.direction==='direct';
+    var rows = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked && (backhaul ? s.type==='pickup' : (s.type==='delivery' || (direct && s.type==='pickup'))); });
+    // Direct ship: the pickup order is listed first, where the truck loads — not as a "backhaul pickup" at the bottom
+    if(direct) rows = rows.map(function(s){ if(s.type!=='pickup') return s; var x = Object.assign({}, s); x.__pick = true; return x; });
+    if(!backhaul && !direct){ var bhExtra = (load.stops||[]).filter(function(s){ return !s.isReturnStop && !s.locked && s.type==='pickup'; }).map(function(s, k){ var x = Object.assign({}, s); x.__bh = true; if(k===0) x.__bhFirst = true; return x; }); rows = rows.concat(bhExtra); }
     var firstPick = (load.stops||[]).find(function(s){ return s.type==='pickup'; }) || {};
     var loadDate = firstPick.date || '';
     var loadDateTxt = loadDate ? mbolMD(loadDate, true) : (load.createdAt ? new Date(load.createdAt).toLocaleDateString('en-US') : '');
@@ -5367,7 +5370,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       var contact = c.contact || o.contactName || '';
       var phone = c.phone || o.contactPhone || (o.orderType==='deliverylog' ? (o.contactNumbers||'') : '');
       var notes = c.notes || s.notes || o.notes || '';
-      return (s.__bhFirst ? '<tr class="bhsep"><td colspan="18" style="background:#E8E8E8;font-weight:800;letter-spacing:.06em;padding:6px 8px;">BACKHAUL PICKUPS — bring back to Pender</td></tr>' : '')+'<tr'+(s.__bh?' class="bh"':'')+'><td class="c">'+(i+1)+(s.__bh?'<br><span style="font-size:9px;font-weight:800;">BH</span>':'')+'</td>'+
+      return (s.__bhFirst ? '<tr class="bhsep"><td colspan="18" style="background:#E8E8E8;font-weight:800;letter-spacing:.06em;padding:6px 8px;">BACKHAUL PICKUPS — bring back to Pender</td></tr>' : '')+'<tr'+(s.__bh?' class="bh"':'')+'><td class="c">'+(i+1)+(s.__bh?'<br><span style="font-size:9px;font-weight:800;">BH</span>':'')+(s.__pick?'<br><span style="font-size:9px;font-weight:800;">PICKUP</span>':'')+'</td>'+
         '<td>'+(staged?'<b>'+e(staged)+'</b><br>':'')+e(loadDate?mbolMD(loadDate):'')+(loadTimeTxt?'<br>'+e(loadTimeTxt.replace(':00','').replace(' ','')):'')+'</td>'+
         '<td>'+e(c.orderDate || mbolMD(o.orderDate, true))+'</td>'+
         '<td>'+e(orderNo)+'</td>'+
@@ -7701,7 +7704,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       if(!ids.length) return;
       var firstDel = (load.stops||[]).find(function(s){ return s.type==='delivery' && !s.isReturnStop; }) || {};
       var firstPickT = (load.stops||[]).find(function(s){ return s.type==='pickup'; }) || {};
-      var stopOrder = (load.stops||[]).filter(function(s){ return s.type===(isBh?'pickup':'delivery') && !s.isReturnStop && !s.locked && s.orderId && String(s.orderId).indexOf('wb_')===0; })
+      var isDirect = load.direction==='direct';
+      var stopOrder = (load.stops||[]).filter(function(s){ return (isDirect || s.type===(isBh?'pickup':'delivery')) && !s.isReturnStop && !s.locked && s.orderId && String(s.orderId).indexOf('wb_')===0; })
         .map(function(s){ return {rowId:String(s.orderId).slice(3), date:s.date||'', time:s.time||'', city:s.city||'', state:s.state||'', zip:s.zip||'', address:s.address||''}; });
       ids.forEach(function(id){ if(!stopOrder.some(function(x){ return x.rowId===id; })) stopOrder.push({rowId:id, time:''}); });
       out[load.id] = {loadRef: load.ref, driver: load.driver||'', equip: load.equip||'', date: firstDel.date||'', status: load.status||'', orderIds: ids,
@@ -11727,7 +11731,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261203-170547';   // changes with every new index.html
+  var PX_BUILD = '20261204-083912';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
