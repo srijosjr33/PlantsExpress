@@ -7655,7 +7655,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     list.forEach(function(r){
       var c = r.cells||{}, id = 'wb_'+r.id, st = r.status||'Requested';
       seen[id] = true;
-      var ok = String(c.customer||'').trim() && st!=='Canceled';
+      var ok = String(c.customer||'').trim() && st!=='Canceled' && !r.archived;   // archived = already delivered and filed away; never a waiting order
       var idx = -1; for(var i=0;i<deliveryLogOrders.length;i++){ if(deliveryLogOrders[i].id===id){ idx=i; break; } }
       var existing = idx>-1 ? deliveryLogOrders[idx] : null;
       // only the dispatcher's screen (the one that builds trucks) marks orders on/off a truck;
@@ -11736,7 +11736,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261211-090349';   // changes with every new index.html
+  var PX_BUILD = '20261211-092907';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
