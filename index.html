@@ -7670,8 +7670,13 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       }
       if(!ok){ if(existing && existing.status==='pending'){ deliveryLogOrders.splice(idx,1); changed=true; } return; }
       var f = pxOrderFields(r);
+      // An order the dispatcher already put on a truck is flagged on the shared order (onTruck).
+      // A screen opening the board for the first time (a phone, a new computer) starts with an empty list —
+      // it must not bring those orders back in as waiting to be built.
+      var alreadyOnTruck = !!r.onTruck || (pxTrucksKnown() && pxOnActiveTruck(id));
+      if(existing && existing.status==='pending' && alreadyOnTruck){ existing.status = 'patched'; changed = true; }
       if(!existing){
-        deliveryLogOrders.unshift(Object.assign({id:id, status:'pending', orderType:'deliverylog', equip:"26' Box Truck", createdAt:r.createdAt||now(), combineOk:null, unitLines:[], source:'workbook', wbId:r.id}, f));
+        deliveryLogOrders.unshift(Object.assign({id:id, status: alreadyOnTruck ? 'patched' : 'pending', orderType:'deliverylog', equip:"26' Box Truck", createdAt:r.createdAt||now(), combineOk:null, unitLines:[], source:'workbook', wbId:r.id}, f));
         changed = true;
       } else if(existing.status==='pending'){
         var before = JSON.stringify(Object.keys(f).map(function(k){return existing[k];}));
@@ -11731,7 +11736,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261204-083912';   // changes with every new index.html
+  var PX_BUILD = '20261211-090349';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
