@@ -8340,7 +8340,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   /* --- stop-by-stop "Done" (driver taps it; dispatch sees it on Load tracking) --- */
   function pxStopKey(s, idx){ return s.orderId ? String(s.orderId) : ('i'+idx+'|'+String(s.company||'')+'|'+String(s.city||'')).replace(/[.#$\[\]\/]/g,' '); }
   function pxStopList(l){   // the stops the driver works through, in order (not the first loading stop)
-    var st = l.stops||[], pick = st.find(function(x){ return x.type==='pickup'; });
+    // a backhaul's first pickup is a customer the driver has to stop at too — only a normal delivery's first pickup (Pender) is just "where you load"
+    var st = l.stops||[], pick = l.direction==='backhaul' ? null : st.find(function(x){ return x.type==='pickup'; });
     var out = []; st.forEach(function(x, i){ if(x!==pick && !x.isReturnStop) out.push({s:x, key:pxStopKey(x, i)}); }); return out;
   }
   function pxStopDone(l){ return ((PXDRV.sd||{})[String(l.id)]||{}).stops || {}; }
@@ -11736,7 +11737,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261211-092907';   // changes with every new index.html
+  var PX_BUILD = '20261214-083809';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
