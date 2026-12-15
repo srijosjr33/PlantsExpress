@@ -1744,6 +1744,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
 .dz-group select{font:12px Roboto,Arial,sans-serif;color:var(--text);background:var(--field);border:1px solid var(--head-line);border-radius:4px;padding:2px 4px;}
 .dz-empty{color:var(--dim);font-size:13px;}
 /* modal */
+.app.bk-mode .gridwrap{--bg:#FFFFFF;--text:#1a1a1a;--line:#D3D1C7;--dim:#5F5E5A;--head:#EDE7D6;--head-line:#B4B2A9;--band:#F1EFE8;--miss:#FCEBEB;--head-sel:#C0DD97;--accent-soft:#E4EFD3;background:#FFFFFF;} .app.bk-mode .grid td.act button.undo{color:#3B6D11;} .app.bk-mode .gridwrap::-webkit-scrollbar-thumb{background:#888780;background-clip:padding-box;}
 .app.bk-mode .grid tr.labels th{background:#5A3D0C !important;color:#FAC775 !important;} button.bk-att{background:#3B6D11 !important;color:#fff !important;border-color:#3B6D11 !important;font-weight:700;margin-right:6px;}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:20;padding:16px;}
 .modal.open{display:flex;}
@@ -11890,7 +11891,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261215-104059';   // changes with every new index.html
+  var PX_BUILD = '20261215-110912';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
