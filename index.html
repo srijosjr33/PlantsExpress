@@ -697,6 +697,7 @@
 .px-stop-done{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:999px;background:#3B6D11;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.03em;vertical-align:1px;}
 .lr-stop.lr-ret{border-left:4px solid #EF9F27;} .lr-ret-note{font-size:11.5px;color:var(--text-dim);margin:-2px 0 8px;}
 tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{box-shadow:inset 4px 0 0 #EF9F27;}
+.pxq td.pxq-note{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;} .pxq td.pxq-note:hover{outline:2px solid #97C459;outline-offset:-2px;}
 </style>
 <style>
 .brand .mark.px-big-name{font-size:32px !important;line-height:1.05;letter-spacing:0.01em;}
@@ -3635,7 +3636,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         if(fm.fg) style += 'color:'+fm.fg+';'; else if(fm.bg) style += 'color:#000;';
         if(bold) style += 'font-weight:700;';
         var val = pxqValue(r, c.k);
-        return '<td class="'+(f.cls+(c.k==='customer'?' cust':'')).trim()+'" style="'+style+'" title="'+esc(val)+'">'+esc(val)+'</td>';
+        var isNote = (c.k==='notes' || c.k==='inhouse') && String(val||'').trim();
+        return '<td class="'+(f.cls+(c.k==='customer'?' cust':'')+(isNote?' pxq-note':'')).trim()+'" style="'+style+'" title="'+(isNote?'Click to read the whole note':esc(val))+'"'+(isNote?' data-note="'+esc(r.id)+'" data-nk="'+c.k+'"':'')+'>'+esc(val)+'</td>';
       }).join('');
       return '<tr class="'+(checked?'picked ':'')+(isDirect?'direct':'')+'"'+(isDirect?' title="Direct Ship order"':'')+'>'+
         '<td class="rn frz" style="left:0;">'+(ri+2)+'</td>'+
@@ -3650,6 +3652,13 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         if(e.target.checked){ selectedDlogIds.push(id); } else { selectedDlogIds = selectedDlogIds.filter(function(x){return x!==id;}); }
         e.target.closest('tr').classList.toggle('picked', e.target.checked);
         document.getElementById('patchDlogBtn').disabled = selectedDlogIds.length===0;
+      });
+    });
+    wrap.querySelectorAll('td.pxq-note').forEach(function(td){
+      td.addEventListener('click', function(){
+        var r = deliveryLogOrders.find(function(x){ return x.id===td.getAttribute('data-note'); }); if(!r) return;
+        var k = td.getAttribute('data-nk'), col = PXQ_COLS.find(function(c){ return c.k===k; }) || {label:'Note'};
+        pxNotePopup(col.label, [r.shipperName, r.ref ? 'Order #'+r.ref : ''].filter(Boolean).join(' · '), pxqValue(r, k));
       });
     });
     wrap.querySelectorAll('.cancel-dlog-btn').forEach(function(btn){
@@ -3668,6 +3677,24 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     document.getElementById('patchDlogBtn').disabled = selectedDlogIds.length===0;
   }
 
+  // full note in a small window — PENDER Orders cells are too narrow to show long notes
+  function pxNotePopup(title, sub, text){
+    var old = document.getElementById('pxNotePop'); if(old) old.remove();
+    var esc = function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+    var bg = document.createElement('div'); bg.id = 'pxNotePop';
+    bg.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+    bg.innerHTML = '<div role="dialog" aria-label="'+esc(title)+'" style="background:#F6F3EA;color:#1a1a1a;border:3px solid #E24B4A;border-radius:14px;max-width:560px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.4);">'+
+      '<div style="display:flex;align-items:flex-start;gap:12px;padding:14px 18px 10px;border-bottom:1px solid #D3D1C7;">'+
+        '<div style="flex:1;"><div style="font-weight:800;font-size:16px;">'+esc(title)+'</div>'+(sub?'<div style="font-size:12.5px;color:#5F5E5A;margin-top:2px;">'+esc(sub)+'</div>':'')+'</div>'+
+        '<button type="button" id="pxNotePopX" style="font:inherit;font-weight:700;border:1.5px solid #888780;background:#fff;color:#1a1a1a;border-radius:999px;padding:4px 14px;cursor:pointer;">✕ Close</button></div>'+
+      '<div style="padding:14px 18px 18px;overflow:auto;white-space:pre-wrap;font-size:15px;line-height:1.5;">'+esc(text)+'</div></div>';
+    document.body.appendChild(bg);
+    var close = function(){ bg.remove(); document.removeEventListener('keydown', onKey); };
+    var onKey = function(e){ if(e.key==='Escape') close(); };
+    bg.addEventListener('click', function(e){ if(e.target===bg) close(); });
+    document.getElementById('pxNotePopX').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+  }
   function applyPenderDirection(direction){
     window.__loadDirection = direction;
     document.getElementById('dirDeliveryBtn').classList.toggle('active', direction!=='backhaul');
@@ -11737,7 +11764,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261214-150935';   // changes with every new index.html
+  var PX_BUILD = '20261215-091357';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
