@@ -698,6 +698,7 @@
 .lr-stop.lr-ret{border-left:4px solid #EF9F27;} .lr-ret-note{font-size:11.5px;color:var(--text-dim);margin:-2px 0 8px;}
 tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{box-shadow:inset 4px 0 0 #EF9F27;}
 .pxq td.pxq-note{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;} .pxq td.pxq-note:hover{outline:2px solid #97C459;outline-offset:-2px;}
+.dp-act{font:inherit;font-weight:700;font-size:12.5px;border:1.5px solid #97C459;background:transparent;color:#97C459;border-radius:999px;padding:5px 14px;cursor:pointer;} .dp-add{width:100%;margin:6px 0 8px;} .dp-act.dp-save{background:#97C459;color:#173404;} .dp-act.dp-rm{border-color:#F09595;color:#F09595;} .dp-fa{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;} .dp-fl{display:block;margin:0 0 8px;} .dp-fl span{display:block;font-size:11px;letter-spacing:.04em;color:#B4B2A9;margin-bottom:3px;} .dp-fl input{width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;padding:7px 9px;border-radius:8px;border:1px solid #5F5E5A;background:#2C2C2A;color:#F1EFE8;} .dp-fr{display:grid;grid-template-columns:1fr 70px 100px;gap:8px;} .dp-msg{font-size:12px;color:#EF9F27;margin-top:6px;min-height:14px;}
 </style>
 <style>
 .brand .mark.px-big-name{font-size:32px !important;line-height:1.05;letter-spacing:0.01em;}
@@ -1743,6 +1744,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
 .dz-group select{font:12px Roboto,Arial,sans-serif;color:var(--text);background:var(--field);border:1px solid var(--head-line);border-radius:4px;padding:2px 4px;}
 .dz-empty{color:var(--dim);font-size:13px;}
 /* modal */
+.app.bk-mode .grid tr.labels th{background:#5A3D0C !important;color:#FAC775 !important;} button.bk-att{background:#3B6D11 !important;color:#fff !important;border-color:#3B6D11 !important;font-weight:700;margin-right:6px;}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:20;padding:16px;}
 .modal.open{display:flex;}
 .modal .box{background:var(--bg);color:var(--text);border-radius:8px;max-width:400px;width:100%;padding:20px 22px;box-shadow:0 8px 30px rgba(0,0,0,.25);}
@@ -1933,6 +1935,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
 
   <div class="tabs" id="tabs">
     <button type="button" data-tab="requests" class="on">Pending</button>
+    <button type="button" data-tab="bookings">Bookings</button>
     <button type="button" data-tab="trucks">Delivery Trucks</button>
     <button type="button" data-tab="archive">Archive</button>
     <button type="button" data-tab="directory">Directory</button>
@@ -5826,6 +5829,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     return chains[id];
   }
   function storeCreate(id, data){
+    if(view.tab==='bookings' && data && data.booking===undefined && !data.archived) data.booking = true;
     try{ undoRecord({t:'c', id:id, data:JSON.parse(JSON.stringify(data))}); }catch(e){}
     var row = Object.assign({id:id}, data);
     rows.set(id, row);
@@ -5842,7 +5846,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   function storeUpdate(id, patch){
     var old = rows.get(id); if(!old) return;
     if(patch && patch.status==='Canceled' && old.status!=='Canceled' && pxTruckBlock(id, 'canceled')) return;
-    try{ if(patch && patch.cells && window.__pxNotesChanged && !old.archived && old.status!=='Canceled'){
+    try{ if(patch && patch.cells && window.__pxNotesChanged && !old.archived && !old.booking && old.status!=='Canceled'){
       ['notes','inhouse'].forEach(function(k){
         if(!(k in patch.cells)) return;
         var was = String((old.cells||{})[k]||'').trim(), now = String(patch.cells[k]||'').trim(); if(was===now) return;
@@ -5876,7 +5880,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     return String(v).toLowerCase() || '\uffff';
   }
   function buildDisp(){
-    var list = Array.from(rows.values()).filter(function(r){ return !r.archived && r.status!=='Canceled' && !r.onTruck && !pxTruckOf(r.id); });
+    var bk = view.tab==='bookings';
+    var list = Array.from(rows.values()).filter(function(r){ return !r.archived && r.status!=='Canceled' && !r.onTruck && !pxTruckOf(r.id) && !!r.booking===bk; });
     if(view.scope==='mine' && myId){
       // My customers: lines whose Sales rep matches the signed-in rep (any capitalization; first name alone counts)
       var me = String(myName||'').trim().toLowerCase(), meFirst = me.split(/\s+/)[0];
@@ -5901,7 +5906,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     list = fltApply(list);
     disp = list.concat(new Array(extraBlanks).fill(null));
     var n = list.length;
-    $('count').textContent = n+' request'+(n===1?'':'s');
+    $('count').textContent = bk ? n+' booking'+(n===1?'':'s') : n+' request'+(n===1?'':'s');
   }
 
   /* ---------- rendering ---------- */
@@ -5915,7 +5920,11 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   function salesStats(monIso, satIso){
     if(mode==='local'){ loadLocalTrucks(); try{ loadStatusMap = JSON.parse(localStorage.getItem('px-loadstatus')||'{}'); }catch(e){} }
     var pending = 0;
-    rows.forEach(function(r){ if(!r.archived && r.status!=='Canceled' && !r.onTruck && !pxTruckOf(r.id)) pending += trkNum((r.cells||{}).value); });
+    var bookings = 0, nBook = 0;
+    rows.forEach(function(r){
+      if(r.archived || r.status==='Canceled' || r.onTruck || pxTruckOf(r.id)) return;
+      if(r.booking){ bookings += trkNum((r.cells||{}).value); nBook++; } else pending += trkNum((r.cells||{}).value);
+    });
     var list = [], on = 0;
     trucks.forEach(function(t){
       if(t.status==='canceled' || t.backhaul) return;
@@ -5927,7 +5936,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       if(!gone) on += v;
     });
     list.sort(function(a,b){ return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
-    return {pending:pending, onLoads:on, trucks:list};
+    return {pending:pending, onLoads:on, trucks:list, bookings:bookings, bookingCount:nBook};
   }
   function curWeekIso(){ var d = new Date(); d.setHours(12); while(d.getDay()!==6) d.setDate(d.getDate()+1); var sat = trkISO(d); d.setDate(d.getDate()-5); return {mon:trkISO(d), sat:sat}; }
   function renderGoalStrip(){
@@ -6107,7 +6116,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(selId){ var ni = disp.findIndex(function(r){return r && r.id===selId;}); if(ni>-1) sel.r = ni; }
     if(sel.r >= disp.length) sel.r = disp.length-1;
 
-    var ACTW = 128;
+    var ACTW = view.tab==='bookings' ? 236 : 128;
     var colgroup = '<colgroup><col style="width:46px">'+COLS.map(function(c){return '<col style="width:'+c.w+'px">';}).join('')+'<col style="width:'+ACTW+'px"></colgroup>';
     var total = 46 + COLS.reduce(function(a,c){return a+c.w;},0) + ACTW;
     var lefts = []; var acc = 46; COLS.forEach(function(c,i){ lefts[i]=acc; acc+=c.w; });
@@ -6146,7 +6155,9 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         return '<td data-r="'+r+'" data-c="'+c+'" class="'+cls.join(' ')+f.cls+'"'+(style?' style="'+style+'"':'')+'>'+inner+'</td>';
       }).join('');
       var act = '';
-      if(row){
+      if(row && row.booking && row.status!=='Canceled'){
+        act = canWrite ? '<button type="button" class="bk-att" data-attach="'+row.id+'" title="Move this booking to the Pending screen">📌 Attach to Pending</button><button type="button" data-cancel="'+row.id+'" title="Remove this booking">Remove</button>' : '';
+      } else if(row){
         if(row.status==='Canceled') act = canWrite ? '<button type="button" class="undo" data-undo="'+row.id+'">Undo cancel</button>' : '';
         else if(row.truckLocked) act = '<span class="ontruck" title="The truck is loading. Call dispatch to make changes.">🔒 Loading</span>';
         else if(row.onTruck || pxTruckOf(row.id)) act = '<span class="ontruck" title="Dispatch already put this order on a truck. Call dispatch to cancel it.">On a truck</span>';
@@ -6331,8 +6342,45 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(r!==sel.r || c!==sel.c) select(r, c, {scroll:false, extend:true});
   });
   document.addEventListener('mouseup', function(){ dragging = false; });
+  // Bookings → Pending: ask for the requested delivery date, then the booking becomes a normal Pending order
+  function bkAttachAsk(row){
+    var c = row.cells||{}, p = parseDate(c.reqDate), iso = p ? p.y+'-'+('0'+p.m).slice(-2)+'-'+('0'+p.d).slice(-2) : '';
+    var old = root.getElementById('bkDlg'); if(old) old.remove();
+    var d = document.createElement('div'); d.id = 'bkDlg';
+    d.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;';
+    d.innerHTML = '<div style="background:#F6F3EA;color:#1a1a1a;border:3px solid #E24B4A;border-radius:14px;max-width:420px;width:100%;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.45);">'+
+      '<div style="font-weight:800;font-size:16px;margin-bottom:4px;">Attach to Pending</div>'+
+      '<div style="font-size:13px;color:#5F5E5A;margin-bottom:14px;">'+esc([c.customer, c.orderNo ? 'Order #'+c.orderNo : ''].filter(Boolean).join(' · '))+'</div>'+
+      '<label style="display:block;font-size:12px;font-weight:700;letter-spacing:.03em;margin-bottom:5px;">REQUESTED DELIVERY DATE</label>'+
+      '<input type="date" id="bkDate" value="'+esc(iso)+'" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:8px 10px;border:1.5px solid #888780;border-radius:8px;background:#fff;color:#1a1a1a;">'+
+      '<div id="bkErr" style="color:#C0392B;font-size:12px;min-height:16px;margin-top:5px;"></div>'+
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;"><button type="button" id="bkNo" style="font:inherit;font-weight:700;border:1.5px solid #888780;background:#fff;color:#1a1a1a;border-radius:999px;padding:6px 16px;cursor:pointer;">Cancel</button>'+
+      '<button type="button" id="bkYes" style="font:inherit;font-weight:800;border:none;background:#3B6D11;color:#fff;border-radius:999px;padding:7px 18px;cursor:pointer;">📌 Attach to Pending</button></div></div>';
+    root.appendChild(d);
+    var close = function(){ d.remove(); };
+    d.addEventListener('click', function(ev){ if(ev.target===d) close(); });
+    root.getElementById('bkNo').addEventListener('click', close);
+    root.getElementById('bkYes').addEventListener('click', function(){
+      var v = root.getElementById('bkDate').value;
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ root.getElementById('bkErr').textContent = 'Pick the requested delivery date first.'; return; }
+      var md = (+v.slice(5,7))+'/'+(+v.slice(8,10))+'/'+v.slice(0,4);
+      var cells = Object.assign({}, row.cells||{}, {reqDate: md});
+      storeUpdate(row.id, {booking:false, cells:cells, bookedAt: row.createdAt||null, attachedAt:Date.now(), createdAt:Date.now(), updatedAt:Date.now()});
+      close(); render();
+    });
+    setTimeout(function(){ try{ root.getElementById('bkDate').focus(); }catch(x){} }, 30);
+  }
   gridEl.addEventListener('click', function(e){
+    var ab = e.target.closest('button[data-attach]');
+    if(ab){ var brow = rows.get(ab.getAttribute('data-attach')); if(brow && canWrite) bkAttachAsk(brow); return; }
     var cb = e.target.closest('button[data-cancel]'), ub = e.target.closest('button[data-undo]');
+    if(cb && (rows.get(cb.getAttribute('data-cancel'))||{}).booking){
+      var brw = rows.get(cb.getAttribute('data-cancel')), bc = brw.cells||{};
+      confirmBox('Remove the booking'+(bc.customer ? ' for '+bc.customer : '')+'? It comes off the Bookings tab and out of the Bookings total.', function(){
+        storeUpdate(brw.id, {status:'Canceled', canceledAt:Date.now(), updatedAt:Date.now()}); render();
+      }, 'Remove booking', 'Keep it');
+      return;
+    }
     if(cb){
       var row = rows.get(cb.getAttribute('data-cancel')); if(!row) return;
       if(pxTruckBlock(row.id, 'canceled')) return;
@@ -6578,7 +6626,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   });
   function fltOpen(k, btn){
     var col = COLS.find(function(c){ return c.k===k; }); if(!col) return;
-    var base = Array.from(rows.values()).filter(function(r){ return !r.archived && r.status!=='Canceled' && !r.onTruck && !pxTruckOf(r.id); });
+    var base = Array.from(rows.values()).filter(function(r){ return !r.archived && r.status!=='Canceled' && !r.onTruck && !pxTruckOf(r.id) && !!r.booking===(view.tab==='bookings'); });
     var vals = {}; base.forEach(function(r){ vals[fltKey(cellDisplay(r, col))] = true; });
     var keys = Object.keys(vals).sort(function(a,b){ if(a==='\u0000blank') return 1; if(b==='\u0000blank') return -1; return a.localeCompare(b, undefined, {numeric:true}); });
     var cur = view.flt[k];
@@ -6813,7 +6861,9 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var b = e.target.closest('button[data-tab]'); if(!b) return;
     view.tab = b.getAttribute('data-tab');
     $('tabs').querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x===b); });
-    var isSum = view.tab!=='requests';
+    var isSum = view.tab!=='requests' && view.tab!=='bookings';   // Bookings uses the same sheet as Pending
+    try{ root.querySelector('.app').classList.toggle('bk-mode', view.tab==='bookings'); }catch(x){}
+    if(!isSum){ sel.r = 0; }
     wrapEl.style.display = isSum ? 'none' : '';
     root.querySelector('.fbar').style.display = isSum ? 'none' : '';
     root.querySelector('.toolbar').style.display = isSum ? 'none' : '';
@@ -7074,6 +7124,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     + '.ph-q{width:100%;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;margin-bottom:6px;}'
     + '.ph-h{font:700 13px Roboto,Arial,sans-serif;letter-spacing:.06em;color:var(--dim);text-transform:uppercase;margin:16px 2px 8px;display:flex;justify-content:space-between;}'
     + '.ph-card{display:block;width:100%;text-align:left;background:#383836;color:var(--text);border:1px solid #5F5E5A;border-left:5px solid #888780;border-radius:12px;padding:11px 12px;margin-bottom:9px;font:14px Roboto,Arial,sans-serif;}'
+    + '.ph-card.book{border-left-color:#BA7517;} .ph-bk{margin-bottom:10px;} .ph-bk .ph-card{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;} .ph-att{display:block;width:100%;font:inherit;font-weight:800;font-size:15px;padding:11px;border:none;border-radius:0 0 12px 12px;background:#3B6D11;color:#fff;cursor:pointer;} .ph-new2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;} .ph-new2 .ph-new{margin:0;} .ph-newb{background:#BA7517 !important;border-color:#BA7517 !important;color:#fff !important;} .ph-hb span:first-child{color:#FAC775;}'
     + '.ph-card.wait{border-left-color:#EF9F27;} .ph-card.truck{border-left-color:#378ADD;} .ph-card.done{border-left-color:#639922;opacity:.85;}'
     + '.ph-l1{display:flex;gap:8px;align-items:flex-start;} .ph-l1 b{font-size:16px;flex:1;line-height:1.25;}'
     + '.ph-chip{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;background:#444441;color:#F1EFE8;} .wait .ph-chip{background:#FAEEDA;color:#633806;} .truck .ph-chip{background:#E6F1FB;color:#0C447C;} .done .ph-chip{background:#EAF3DE;color:#27500A;}'
@@ -7104,8 +7155,10 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     ph.box.addEventListener('click', function(e){
       var t = e.target.closest('[data-ph]'); if(!t) return;
       var a = t.getAttribute('data-ph');
-      if(a==='new') phForm(null);
-      else if(a==='open') phForm(t.getAttribute('data-id'));
+      if(a==='new'){ ph.newBooking = false; phForm(null); }
+      else if(a==='newbook'){ ph.newBooking = true; phForm(null); }
+      else if(a==='attach'){ var br = rows.get(t.getAttribute('data-id')); if(br && canWrite) bkAttachAsk(br); }
+      else if(a==='open'){ ph.newBooking = false; phForm(t.getAttribute('data-id')); }
       else if(a==='scope'){ ph.scope = t.getAttribute('data-v'); phRender(); }
       else if(a==='done'){ ph.showDone = !ph.showDone; phRender(); }
       else if(a==='quote'){ if(opts.onQuote) opts.onQuote(); }
@@ -7126,6 +7179,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var c = r.cells||{}, tk = pxTruckOf(r.id), chip = 'Waiting for truck', cls = 'wait';
     if(kind==='truck'){ chip = phTruckStatus(tk); cls = 'truck'; }
     if(kind==='done'){ chip = 'Delivered'; cls = 'done'; }
+    if(kind==='book'){ chip = 'Booking'; cls = 'book'; }
     if(kind==='wait' && r.status && r.status!=='Requested') chip = r.status;
     var l3 = [];
     if(c.reqDate) l3.push('📅 '+esc(phShortDate(c.reqDate)));
@@ -7144,12 +7198,13 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
   function phRender(listOnly){
     if(!ph.box || !phOn()) return;
-    var wait = [], truck = [], done = [], q = ph.q.trim().toLowerCase();
+    var wait = [], truck = [], done = [], books = [], q = ph.q.trim().toLowerCase();
     var cut = new Date(); cut.setDate(cut.getDate()-14); var cutKey = cut.getFullYear()*10000+(cut.getMonth()+1)*100+cut.getDate();
     rows.forEach(function(r){
       if(r.archived || r.status==='Canceled') return;
       if(ph.scope==='mine' && !phIsMine(r)) return;
       if(q && !COLS.some(function(c){ return String(cellRaw(r,c)).toLowerCase().indexOf(q)>-1; })) return;
+      if(r.booking){ if(!r.onTruck && !pxTruckOf(r.id)) books.push(r); return; }   // bookings get their own section
       var tk = pxTruckOf(r.id);
       if(r.status==='Delivered' || (tk && tk.status==='completed')){
         var p = parseDate((tk && (tk.loadDate||tk.date)) || (r.cells||{}).reqDate);
@@ -7164,13 +7219,18 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       return '<div class="ph-h"><span>'+title+'</span><span>'+list.length+'</span></div>'
         + (list.length ? list.map(function(r){ return phCard(r, kind); }).join('') : '<div class="ph-empty">'+empty+'</div>');
     };
+    books.sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
+    var bookTot = books.reduce(function(a,r){ return a + (parseFloat(String((r.cells||{}).value||'').replace(/[$,\s]/g,''))||0); }, 0);
+    var bookSec = '<div class="ph-h ph-hb"><span>Bookings'+(books.length ? ' · '+esc(phMoney(String(bookTot.toFixed(2)))) : '')+'</span><span>'+books.length+'</span></div>'
+      + (books.length ? books.map(function(r){ return '<div class="ph-bk">'+phCard(r, 'book')+(canWrite ? '<button type="button" class="ph-att" data-ph="attach" data-id="'+esc(r.id)+'">📌 Attach to Pending</button>' : '')+'</div>'; }).join('') : '<div class="ph-empty">No bookings.</div>');
     var lists = sec('Waiting for a truck', wait, 'wait', 'Nothing waiting.')
       + sec('On a truck', truck, 'truck', 'No orders on a truck right now.')
+      + bookSec
       + (done.length ? '<button type="button" class="ph-more" data-ph="done">'+(ph.showDone ? 'Hide' : 'Show')+' delivered (last 2 weeks) · '+done.length+'</button>' + (ph.showDone ? done.map(function(r){ return phCard(r,'done'); }).join('') : '') : '');
     if(listOnly && ph.box.querySelector('.ph-lists')){ ph.box.querySelector('.ph-lists').innerHTML = lists; return; }
     ph.box.innerHTML =
         '<p class="ph-hi">Signed in as <b>'+esc(myName)+'</b></p>'
-      + (canWrite ? '<button type="button" class="ph-new" data-ph="new">＋ New order</button>' : '')
+      + (canWrite ? '<div class="ph-new2"><button type="button" class="ph-new" data-ph="new">＋ New order</button><button type="button" class="ph-new ph-newb" data-ph="newbook">＋ New booking</button></div>' : '')
       + '<div class="ph-tools"><button type="button" data-ph="quote">🧮 Freight quote</button><button type="button" data-ph="goals">🎯 Sales goals</button></div>'
       + '<div class="ph-seg"><button type="button" data-ph="scope" data-v="mine" class="'+(ph.scope==='mine'?'on':'')+'">My orders</button><button type="button" data-ph="scope" data-v="all" class="'+(ph.scope==='all'?'on':'')+'">All orders</button></div>'
       + '<input type="search" class="ph-q" placeholder="Search customer, order #, city…" value="'+esc(ph.q)+'">'
@@ -7216,7 +7276,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(row) body += '<p style="color:var(--dim);font-size:13px;margin-top:14px;">Entered by '+esc(repName(row)||'—')+'</p>';
     var f = document.createElement('div'); f.className = 'ph-form';
     var canCancel = row && canWrite && !locked;
-    f.innerHTML = '<div class="ph-fh"><button type="button" class="ph-x" aria-label="Close">✕</button><b>'+(row ? esc(c.customer||'Order') : 'New order')+'</b></div>'
+    f.innerHTML = '<div class="ph-fh"><button type="button" class="ph-x" aria-label="Close">✕</button><b>'+(row ? esc(c.customer||'Order')+(row.booking ? ' · Booking' : '') : (ph.newBooking ? 'New booking' : 'New order'))+'</b></div>'
       + '<div class="ph-fb">'+body+'<p class="ph-err"></p></div>'
       + '<div class="ph-ff">'+(canCancel ? '<button type="button" class="ph-cancel">Cancel order</button>' : '')+(canWrite ? '<button type="button" class="ph-save">'+(row ? 'Save changes' : 'Send to dispatch')+'</button>' : '')+'</div>';
     root.appendChild(f); ph.open = f;
@@ -7233,13 +7293,15 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(sv) sv.addEventListener('click', function(){
       var cells = {}, miss = [];
       COLS.forEach(function(col){ if(col.type==='rep'||col.type==='status' || ro(col.k)) return; var v = get(col.k); var nv = normalize(col, v); cells[col.k] = nv==null ? v : nv; });
-      if(!row || !locked) COLS.forEach(function(col){ if(col.req && !cells[col.k]) miss.push(col); });
+      var isBook = row ? !!row.booking : !!ph.newBooking;
+      if(!row || !locked) COLS.forEach(function(col){ if(col.req && !cells[col.k] && !(isBook && col.k==='reqDate')) miss.push(col); });   // a booking doesn't need its delivery date yet
       f.querySelectorAll('.ph-f').forEach(function(l){ l.classList.toggle('bad', miss.some(function(m){ return m.k===l.getAttribute('data-k'); })); });
       if(miss.length){ f.querySelector('.ph-err').textContent = 'Please fill in: '+miss.map(function(m){ return m.label; }).join(', '); var b0 = f.querySelector('.ph-f.bad'); if(b0) b0.scrollIntoView({block:'center'}); return; }
       if(!row){
         var clean = {}; Object.keys(cells).forEach(function(k){ if(cells[k]!=='') clean[k] = cells[k]; });
         clean = (fzPatch(null, {cells:clean}).cells) || clean;
-        storeCreate(newId(), {cells:clean, status:'Requested', createdBy:myId||'local', repName:myName||'', createdAt:Date.now(), updatedAt:Date.now()});
+        storeCreate(newId(), {cells:clean, status:'Requested', booking: !!ph.newBooking, createdBy:myId||'local', repName:myName||'', createdAt:Date.now(), updatedAt:Date.now()});
+        ph.newBooking = false;
       } else {
         var ch = {}; Object.keys(cells).forEach(function(k){ if(String(c[k]||'')!==String(cells[k]||'')) ch[k] = cells[k]; });
         if(Object.keys(ch).length) storeUpdate(row.id, {cells:ch, updatedAt:Date.now()});
@@ -7362,17 +7424,19 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       + '.dp-src{font-size:11.5px;color:var(--text-dim);margin-bottom:8px;}'
       + '.dp-row{display:grid;grid-template-columns:130px 1fr;gap:8px;font-size:13.5px;padding:9px 0;border-bottom:1px solid var(--panel-2);}'
       + '.dp-row span:first-child{color:var(--text-dim);font-size:11px;letter-spacing:.04em;padding-top:2px;}'
-      + '.dp-empty{color:var(--text-dim);font-size:12.5px;}';
+      + '.dp-empty{color:var(--text-dim);font-size:12.5px;}'
+      + '.dp-act{font:inherit;font-weight:700;font-size:12.5px;border:1.5px solid #97C459;background:transparent;color:#97C459;border-radius:999px;padding:5px 14px;cursor:pointer;} .dp-add{width:100%;margin:6px 0 8px;} .dp-act.dp-save{background:#97C459;color:#173404;} .dp-act.dp-rm{border-color:#F09595;color:#F09595;} .dp-fa{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;} .dp-fl{display:block;margin:0 0 8px;} .dp-fl span{display:block;font-size:11px;letter-spacing:.04em;color:#B4B2A9;margin-bottom:3px;} .dp-fl input{width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;padding:7px 9px;border-radius:8px;border:1px solid #5F5E5A;background:#2C2C2A;color:#F1EFE8;} .dp-fr{display:grid;grid-template-columns:1fr 70px 100px;gap:8px;} .dp-msg{font-size:12px;color:#EF9F27;margin-top:6px;min-height:14px;}';
     root.appendChild(st);
     var box = $('summary');
     box.addEventListener('click', function(e){
       if(view.tab!=='directory') return;
+      var ab = e.target.closest('.dp-act'); if(ab && window.pxDirAct){ window.pxDirAct(ab, renderWbDir); renderWbDir(); return; }
       var b = e.target.closest('.dp-it, .dp-f'); if(!b || !window.pxDirSet) return;
       if(b.classList.contains('dp-it')) window.pxDirSet('wb', 'sel', b.getAttribute('data-key')); else window.pxDirSet('wb', 'filter', b.getAttribute('data-f'));
       renderWbDir();
     });
     box.addEventListener('input', function(e){ if(view.tab==='directory' && e.target.classList.contains('dp-search')){ wbDirQ = e.target.value; renderWbDir(); } });
-    window.__pxWbDirRefresh = function(){ if(!wbDead && view.tab==='directory') renderWbDir(); };
+    window.__pxWbDirRefresh = function(){ if(wbDead || view.tab!=='directory') return; var f = $('summary').querySelector('.dp-form'); if(f && f.contains(root.activeElement)) return; renderWbDir(); };
   })();
   /* ---------- start ---------- */
   var unsub = null;
@@ -7418,7 +7482,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     truckUnsub = opts.db.collection('trucks').onSnapshot(function(snap){
       trucks = snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
       renderTrucksIfOpen();
-      try{ if(view.tab==='requests') scheduleRender(); }catch(e){}
+      try{ if(view.tab==='requests' || view.tab==='bookings') scheduleRender(); }catch(e){}
     }, function(){});
   } else { loadLocalTrucks(); }
   return { trucksScroll: function(){ var s = $('summary'), o = s && s.querySelector('.wk-scroll'); return o ? {t:o.scrollTop, l:o.scrollLeft} : null; },
@@ -7682,7 +7746,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     list.forEach(function(r){
       var c = r.cells||{}, id = 'wb_'+r.id, st = r.status||'Requested';
       seen[id] = true;
-      var ok = String(c.customer||'').trim() && st!=='Canceled' && !r.archived;   // archived = already delivered and filed away; never a waiting order
+      var ok = String(c.customer||'').trim() && st!=='Canceled' && !r.archived && !r.booking;   // bookings stay in the workbook until attached to Pending   // archived = already delivered and filed away; never a waiting order
       var idx = -1; for(var i=0;i<deliveryLogOrders.length;i++){ if(deliveryLogOrders[i].id===id){ idx=i; break; } }
       var existing = idx>-1 ? deliveryLogOrders[idx] : null;
       // only the dispatcher's screen (the one that builds trucks) marks orders on/off a truck;
@@ -8618,7 +8682,64 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     (PXS.directory||[]).forEach(function(d){ out.push({key:'dir:'+d.id, id:d.id, kind:'manual', name:d.company, address:d.address, city:d.city, state:d.state, zip:d.zip, cphone:'', contact:d.contact, phone:d.phone, email:d.email, src:'Added by hand'}); });
     return out.sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
   }
+  // Dispatchers (their Directory page) and managers (the workbook's Directory tab) may edit the directory too
+  var pxDirEdit = {admin:null, disp:null, wb:null};
+  function pxDirCanEdit(which){
+    try{
+      if(which==='disp') return !!(session && session.role==='dispatcher');
+      if(which==='wb') return !!(pxAdminSession && pxAdminSession.manager);
+    }catch(e){}
+    return false;
+  }
+  window.pxDirEditing = function(w){ return !!pxDirEdit[w]; };
+  function pxDirFormHtml(which, x){
+    var e = pxEsc, isNew = !x, isAcct = x && x.kind!=='manual';
+    var fld = function(k, label, v, extra){ return '<label class="dp-fl"><span>'+label+'</span><input data-df="'+k+'" value="'+e(v||'')+'"'+(extra||'')+'></label>'; };
+    return '<div class="dp-form">'+
+      '<div class="dp-nm">'+(isNew ? 'Add a company' : 'Edit '+e(x.name))+'</div>'+
+      (isAcct ? '<div class="dp-src">The name and password stay with their '+(x.kind==='carrier'?'carrier':'client')+' sign-in — change those in Admin.</div>' : '')+
+      (isAcct ? '' : fld('company','Company name', x && x.name))+
+      fld('address','Street address', x && x.address)+
+      '<div class="dp-fr">'+fld('city','City', x && x.city)+fld('state','State', x && x.state, ' maxlength="2"')+fld('zip','Zip', x && x.zip)+'</div>'+
+      (isAcct ? fld('cphone','Company phone', x && x.cphone) : '')+
+      fld('contact','Contact name', x && x.contact)+fld('phone','Contact number', x && x.phone)+fld('email','Email', x && x.email)+
+      '<div class="dp-fa"><button type="button" class="dp-act dp-save" data-dp="'+which+'" data-key="'+e(x ? x.key : '')+'">Save</button><button type="button" class="dp-act dp-cancel" data-dp="'+which+'">Cancel</button></div>'+
+      '<div class="dp-msg"></div></div>';
+  }
+  // one handler for Add / Edit / Save / Cancel / Remove — used by the dispatcher page and the workbook (which lives in its own shadow root)
+  window.pxDirAct = function(btn, done){
+    var which = btn.getAttribute('data-dp'); if(!pxDirCanEdit(which)) return;
+    var redraw = function(){ try{ pxRenderDirPickers(); }catch(e){} if(done) done(); };
+    if(btn.classList.contains('dp-add')){ pxDirEdit[which] = {key:''}; redraw(); return; }
+    if(btn.classList.contains('dp-edit')){ pxDirEdit[which] = {key:btn.getAttribute('data-key')}; redraw(); return; }
+    if(btn.classList.contains('dp-cancel')){ pxDirEdit[which] = null; redraw(); return; }
+    if(btn.classList.contains('dp-rm')){
+      var rid = btn.getAttribute('data-id'), dd = (PXS.directory||[]).find(function(x){ return x.id===rid; }); if(!dd) return;
+      askConfirm('Remove '+dd.company+' from the directory?', function(){ pxColDel('directory', rid).then(function(){ pxDirSel[which] = null; redraw(); }).catch(function(){ alert('Could not remove it — check the connection and try again.'); }); }, 'Remove');
+      return;
+    }
+    if(btn.classList.contains('dp-save')){
+      var form = btn.closest('.dp-form'), val = function(k){ var i = form.querySelector('[data-df="'+k+'"]'); return i ? i.value.trim() : null; };
+      var msg = function(t){ var m = form.querySelector('.dp-msg'); if(m) m.textContent = t; };
+      var key = btn.getAttribute('data-key'), x = key ? pxDirAll().find(function(y){ return y.key===key; }) : null, p;
+      if(x && x.kind!=='manual'){
+        var aid = key.replace(/^acct:/,''), cur = (PXS.accounts||[]).find(function(a){ return a.id===aid; }); if(!cur) return;
+        var data = Object.assign({}, cur); delete data.id;
+        ['address','city','state','zip','cphone','contact','phone','email'].forEach(function(k){ var v = val(k); if(v!==null) data[k] = k==='state' ? v.toUpperCase() : v; });
+        data.updatedAt = Date.now(); p = pxColSet('accounts', aid, data);
+      } else {
+        var co = val('company'); if(!co){ msg('Enter a company name.'); return; }
+        var ex = (PXS.directory||[]).find(function(d){ return String(d.company).trim().toLowerCase()===co.toLowerCase(); });
+        var id = (x && x.id) || (ex && ex.id) || ('dir_'+pxSlug(co));
+        p = pxColSet('directory', id, {company:co, contact:val('contact')||'', phone:val('phone')||'', email:val('email')||'', address:val('address')||'', city:val('city')||'', state:(val('state')||'').toUpperCase(), zip:val('zip')||'', updatedAt:Date.now(), by:(session && session.name) || (pxAdminSession && pxAdminSession.name) || ''});
+        key = 'dir:'+id;
+      }
+      msg('Saving…');
+      p.then(function(){ pxDirEdit[which] = null; pxDirSel[which] = key; redraw(); }).catch(function(){ msg('Could not save — check the connection and try again.'); });
+    }
+  };
   function pxDirPickerHtml(which, query, isAdmin){
+    var canEd = !isAdmin && pxDirCanEdit(which);
     var all = pxDirAll(), f = pxDirFilter[which], q = (query||'').trim().toLowerCase();
     var list = all.filter(function(x){ return (f==='all' || x.kind===f) && (!q || [x.name,x.contact,x.city,x.state].join(' ').toLowerCase().indexOf(q)>-1); });
     var sel = all.find(function(x){ return x.key===pxDirSel[which]; });
@@ -8627,10 +8748,12 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var e = pxEsc, addr = sel ? [sel.address, [sel.city, sel.state].filter(Boolean).join(', ')+(sel.zip?' '+sel.zip:'')].filter(function(x){ return String(x||'').trim(); }) : [];
     return '<div class="dp-grid"><div class="dp-list">'+
       (isAdmin ? '' : '<input class="dp-search" data-dp="'+which+'" type="search" placeholder="Search companies…" value="'+e(query||'')+'">')+
+      (canEd ? '<button type="button" class="dp-act dp-add" data-dp="'+which+'">+ Add a company</button>' : '')+
       '<div class="dp-seg">'+seg.map(function(s2){ return '<button type="button" class="dp-f'+(f===s2[0]?' on':'')+'" data-dp="'+which+'" data-f="'+s2[0]+'">'+s2[1]+'</button>'; }).join('')+'</div>'+
       (list.length ? list.map(function(x){ return '<button type="button" class="dp-it'+(sel && sel.key===x.key?' sel':'')+'" data-dp="'+which+'" data-key="'+e(x.key)+'"><span>'+e(x.name||'(no name)')+'</span><span class="dp-tag">'+tag[x.kind]+'</span></button>'; }).join('')
                    : '<div class="dp-empty">'+(q?'Nothing matches that search.':'No companies yet.')+'</div>')+
       '</div><div class="dp-card">'+
+      (canEd && pxDirEdit[which] ? pxDirFormHtml(which, pxDirEdit[which].key ? all.find(function(x){ return x.key===pxDirEdit[which].key; }) : null) :
       (sel ? '<div class="dp-nm">'+e(sel.name)+'</div><div class="dp-src">'+tag[sel.kind]+' · from '+e(sel.src.replace(/^Added by hand$/,'the directory (added by hand)'))+'</div>'+
         '<div class="dp-row"><span>ADDRESS</span><span>'+(addr.length ? addr.map(e).join('<br>') : '—')+'</span></div>'+
         '<div class="dp-row"><span>COMPANY PHONE</span><span>'+(e(sel.cphone)||'—')+'</span></div>'+
@@ -8638,17 +8761,20 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         '<div class="dp-row"><span>CONTACT NUMBER</span><span>'+(e(sel.phone)||'—')+'</span></div>'+
         (sel.email ? '<div class="dp-row"><span>EMAIL</span><span>'+e(sel.email)+'</span></div>' : '')+
         (isAdmin && sel.kind==='manual' ? '<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn ghost small dir-edit" data-id="'+e(sel.id)+'" type="button">Edit</button><button class="btn ghost small dir-del" data-id="'+e(sel.id)+'" type="button">Remove</button></div>' : '')+
-        (isAdmin && sel.kind!=='manual' ? '<div class="dp-src" style="margin-top:10px;">To change this, edit their account in the '+(sel.kind==='carrier'?'Carriers':'Clients')+' tab.</div>' : '')
-       : '<div class="dp-empty" style="padding:30px 0;text-align:center;">Pick a company on the left to see their information.</div>')+
+        (isAdmin && sel.kind!=='manual' ? '<div class="dp-src" style="margin-top:10px;">To change this, edit their account in the '+(sel.kind==='carrier'?'Carriers':'Clients')+' tab.</div>' : '')+
+        (canEd ? '<div class="dp-fa"><button type="button" class="dp-act dp-edit" data-dp="'+which+'" data-key="'+e(sel.key)+'">✎ Edit</button>'+(sel.kind==='manual' ? '<button type="button" class="dp-act dp-rm" data-dp="'+which+'" data-id="'+e(sel.id)+'">Remove</button>' : '')+'</div>' : '')
+       : '<div class="dp-empty" style="padding:30px 0;text-align:center;">Pick a company on the left to see their information.</div>'))+
       '</div></div>';
   }
   function pxRenderDirPickers(){
     try{ if(window.__pxWbDirRefresh) window.__pxWbDirRefresh(); }catch(e){}
     var a = document.getElementById('pxAdmDir'); if(a) a.innerHTML = pxDirPickerHtml('admin', (document.getElementById('pxDirSearch')||{}).value, true);
-    var d = document.getElementById('dirPickerBox'); if(d){ var qd = (d.querySelector('.dp-search')||{}).value || ''; var focused = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('dp-search');
+    var d = document.getElementById('dirPickerBox'); if(d && pxDirEdit.disp && d.querySelector('.dp-form') && d.contains(document.activeElement)) d = null;   // they're typing in the edit form
+    if(d){ var qd = (d.querySelector('.dp-search')||{}).value || ''; var focused = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('dp-search');
       d.innerHTML = pxDirPickerHtml('disp', qd, false); if(focused){ var s2 = d.querySelector('.dp-search'); s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }
   }
   document.addEventListener('click', function(e){
+    var ab = e.target.closest && e.target.closest('.dp-act'); if(ab){ window.pxDirAct(ab); return; }
     var b = e.target.closest && e.target.closest('.dp-it, .dp-f'); if(!b) return;
     var w = b.getAttribute('data-dp');
     if(b.classList.contains('dp-it')) pxDirSel[w] = b.getAttribute('data-key'); else pxDirFilter[w] = b.getAttribute('data-f');
@@ -9908,7 +10034,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       '<div class="sg-glance"><div class="sg-box"><div class="sg-bh">WEEK AT A GLANCE</div>'+
       row('Pending delivery <small>(future orders · not counted)</small>', st ? sgM2(st.pending) : '—', 'info')+
       row('Pending pick up <small>(not counted)</small>', edit ? cell(wk,'pickup',ww.pickup) : sgM2(sgNum(ww.pickup)), 'typed in')+
-      row('Bookings <small>(not counted)</small>', edit ? cell(wk,'bookings',ww.bookings) : sgM2(sgNum(ww.bookings)), 'typed in')+
+      row('Bookings <small>(open bookings · not counted)</small>', st ? sgM2(st.bookings||0)+(st.bookingCount ? ' <small>('+st.bookingCount+')</small>' : '') : '—', 'automatic')+
       row('Invoiced <small>(weekly total · adds up Mon–Sat)</small>', sgM2(inv), 'automatic')+
       row('On loads', st ? sgM2(onL) : '—', 'automatic')+
       row('<b>Total</b> <small>(invoiced + on loads)</small>', '<b>'+sgM2(tot)+'</b>', '', 'tot')+
@@ -11764,7 +11890,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261215-091357';   // changes with every new index.html
+  var PX_BUILD = '20261215-104059';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
