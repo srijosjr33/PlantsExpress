@@ -11737,7 +11737,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261214-083809';   // changes with every new index.html
+  var PX_BUILD = '20261214-150935';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
@@ -11762,7 +11762,27 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       if(!busyNote){ busyNote = document.createElement('div'); busyNote.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000;background:#1F3A0E;color:#fff;border:1.5px solid #97C459;border-radius:999px;padding:8px 18px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35);cursor:default;'; document.body.appendChild(busyNote); }
       busyNote.textContent = txt; busyNote.style.cursor = click ? 'pointer' : 'default'; busyNote.onclick = click || null;
     }
+    // Remember which page/tab/scroll spot the person is on, so the refresh puts them right back there
+    function pxViewSave(){
+      try{
+        var st = {at:Date.now(), y:window.scrollY||0, navs:[], wb:[]};
+        var all = Array.prototype.slice.call(document.querySelectorAll('.navtabs'));
+        all.forEach(function(nv, i){
+          if(!nv.offsetParent) return;
+          var b = nv.querySelector('button.active, button.on'); if(!b) return;
+          var at = Array.prototype.find.call(b.attributes, function(a){ return /^data-/.test(a.name); });
+          if(at) st.navs.push({i:i, a:at.name, v:at.value});
+        });
+        document.querySelectorAll('*').forEach(function(h){
+          if(!h.shadowRoot || !h.offsetParent) return;
+          var b = h.shadowRoot.querySelector('button[data-tab].on'); if(b) st.wb.push(b.getAttribute('data-tab'));
+          var sc = h.shadowRoot.getElementById && h.shadowRoot.getElementById('summary'); if(sc) st.wbY = sc.scrollTop;
+        });
+        sessionStorage.setItem('px-view-restore', JSON.stringify(st));
+      }catch(e){}
+    }
     function go(){
+      pxViewSave();
       note('Updating the board…');
       // pull the newest page into the browser first, so the refresh doesn't come back with an old copy
       fetch(location.pathname, {cache:'reload'}).then(function(){ location.reload(); }, function(){ location.reload(); });
@@ -11795,6 +11815,32 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         go();
       });
     }
+    // after an automatic refresh: go back to the same tabs and scroll spot
+    (function pxViewRestore(){
+      var st = null; try{ st = JSON.parse(sessionStorage.getItem('px-view-restore')||'null'); sessionStorage.removeItem('px-view-restore'); }catch(e){}
+      if(!st || Date.now() - (st.at||0) > 120000) return;
+      var touched = false; window.addEventListener('pointerdown', function(){ touched = true; }, true); window.addEventListener('keydown', function(){ touched = true; }, true);
+      var apply = function(){
+        if(touched) return;   // they've started using the page — leave it alone
+        try{
+          var all = document.querySelectorAll('.navtabs');
+          (st.navs||[]).forEach(function(n){
+            var nv = all[n.i]; if(!nv) return;
+            var b = nv.querySelector('button['+n.a+'="'+String(n.v).replace(/"/g,'\\"')+'"]');
+            if(b && !b.classList.contains('active') && !b.classList.contains('on')) b.click();
+          });
+          if((st.wb||[]).length) document.querySelectorAll('*').forEach(function(h){
+            if(!h.shadowRoot) return;
+            var b = h.shadowRoot.querySelector('button[data-tab="'+st.wb[0]+'"]');
+            if(b && !b.classList.contains('on')) b.click();
+            var sc = h.shadowRoot.getElementById && h.shadowRoot.getElementById('summary'); if(sc && st.wbY) sc.scrollTop = st.wbY;
+          });
+          if(st.y) window.scrollTo(0, st.y);
+        }catch(e){}
+      };
+      // the board fills in over a few seconds after opening — put the view back a few times while it does
+      [800, 2000, 4000, 7000].forEach(function(ms){ setTimeout(apply, ms); });
+    })();
     setTimeout(checkVersion, 20000);
     setInterval(tick, 60000);
   })();
