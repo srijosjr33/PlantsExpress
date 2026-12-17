@@ -2196,6 +2196,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   /* ---------- writes (shown right away, then saved) ---------- */
   function track(c, id, p){
     c.pending[id] = (c.pending[id] || 0) + 1;
+    // a save that gets no answer at all (stuck connection) counts as failed after 25 seconds, so it can be sent again instead of hanging forever
+    p = Promise.race([p, new Promise(function(_, rej){ setTimeout(function(){ var e = new Error('no answer'); e.code = 'timeout'; rej(e); }, 25000); })]);
     return p.then(function(v){ done(); return v; }, function(e){ done(!(e && e.code==='already_exists')); throw e; });
     function done(failed){
       c.pending[id]--;
@@ -10235,6 +10237,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     });
   }
   setInterval(function(){ try{ pxSaCheck(); }catch(e){} }, 3000);
+  setInterval(function(){ try{ if(PXB.ready && pxbRole()==='dispatcher'){ pxbApply(); } }catch(e){} }, 15000);   // keep retrying any load that hasn't reached the shared board
   function pxbEsc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
   /* --- dispatcher: send local load changes to the shared board --- */
@@ -10247,19 +10250,21 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       var id = String(l.id); here[id] = true;
       if(l.status==='available' && PXB.claims[id]){ PXB.dropped[id] = PXB.claims[id].at || 1; l.__unclaimedAt = Date.now(); delete PXB.claims[id]; PX.db.collection('claims').doc(id).delete().catch(function(){}); }
       var key = pxbKey(l);
+      if(PXB.inflight && PXB.inflight[id] && Date.now() - PXB.inflight[id] >= 30000){ delete PXB.inflight[id]; delete PXB.sent[id]; }   // a save that never answered (stuck connection): send it again
       if(PXB.sent[id]===key) return;
       if(PXB.inflight && PXB.inflight[id]){ PXB.again = PXB.again || {}; PXB.again[id] = true; return; }
       PXB.inflight = PXB.inflight || {};
       var at = Date.now(), d0 = PXB.docs[id], payload = {json:key, ref:l.ref, status:l.status||'', updatedAt:at, by:session.name};
-      PXB.sent[id] = key; l.__boardAt = at; PXB.inflight[id] = true;
+      PXB.sent[id] = key; l.__boardAt = at; PXB.inflight[id] = at;
       var pr = d0 ? col.doc(id).casSet(payload, (l.__baseAt!=null && l.__baseAt>0) ? l.__baseAt : d0.updatedAt) : col.doc(id).set(payload).then(function(){ return true; });
       pr.then(function(ok){
+        if(PXB.inflight[id]!==at) return;   // an older save answering late; a newer one has taken over
         delete PXB.inflight[id];
         var cur = loads.find(function(x){ return String(x.id)===id; });
         if(ok){ if(cur && pxbKey(cur)===key) cur.__baseAt = at; }
         else { delete PXB.sent[id]; if(cur){ cur.__baseAt = -1; cur.__boardAt = 0; } }   // someone changed it first: take theirs
         if(PXB.again && PXB.again[id]){ delete PXB.again[id]; setTimeout(function(){ try{ pxbPush(); }catch(e){} }, 60); }
-      }, function(){ delete PXB.inflight[id]; delete PXB.sent[id]; });
+      }, function(){ if(PXB.inflight[id]!==at) return; delete PXB.inflight[id]; delete PXB.sent[id]; });
       PXB.known[id] = true;
     });
     Object.keys(PXB.known).forEach(function(id){
@@ -10299,7 +10304,16 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       });
       for(var j = loads.length-1; j >= 0; j--){
         var lid = String(loads[j].id);
-        if(PXB.known[lid] && !PXB.docs[lid] && PXB.sent[lid]){ loads.splice(j,1); delete PXB.known[lid]; delete PXB.sent[lid]; changed = true; }
+        if(PXB.known[lid] && !PXB.docs[lid] && PXB.sent[lid]){
+          if(PXB.inflight && PXB.inflight[lid]) continue;   // our save hasn't landed yet: keep the load on screen
+          // the load is on this screen but not on the shared board, and nobody deleted it: wait a moment, then send it back up instead of dropping it
+          PXB.missing = PXB.missing || {};
+          if(!PXB.missing[lid]){ PXB.missing[lid] = Date.now(); continue; }
+          if(Date.now() - PXB.missing[lid] < 30000) continue;
+          delete PXB.missing[lid]; delete PXB.sent[lid]; loads[j].__baseAt = 0;
+          continue;
+        }
+        if(PXB.missing && PXB.missing[lid] && PXB.docs[lid]) delete PXB.missing[lid];
       }
       var maxRef = 0; loads.forEach(function(l){ var r = parseInt(l.ref,10); if(!isNaN(r) && r < 900000 && r > maxRef) maxRef = r; });
       if(maxRef >= nextLoadRef) nextLoadRef = maxRef + 1;
@@ -11891,7 +11905,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261215-110912';   // changes with every new index.html
+  var PX_BUILD = '20261217-1100';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
