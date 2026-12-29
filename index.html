@@ -10242,6 +10242,25 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   setInterval(function(){ try{ if(PXB.ready && pxbRole()==='dispatcher'){ pxbApply(); } }catch(e){} }, 15000);   // keep retrying any load that hasn't reached the shared board
   function pxbEsc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
+  function pxbNote(msg){
+    var el = document.getElementById('pxbNote');
+    if(!el){ el = document.createElement('div'); el.id = 'pxbNote'; el.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;background:#7a1f1f;color:#fff;font:600 13px/1.3 system-ui,sans-serif;padding:10px 16px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:90vw;text-align:center;'; document.body.appendChild(el); }
+    el.textContent = msg; el.style.display = 'block'; clearTimeout(pxbNote.t); pxbNote.t = setTimeout(function(){ el.style.display = 'none'; }, 9000);
+  }
+  /* --- dispatcher: fold this screen's edits (ours vs. what it started from) into the board's newer copy (theirs) --- */
+  function pxbMerge(base, ours, theirs){
+    if(!base) return ours;   // nothing to compare against: this screen's latest edit wins
+    var out = {}, k, J = JSON.stringify;
+    Object.keys(theirs).forEach(function(k){ out[k] = theirs[k]; });
+    Object.keys(ours).forEach(function(k){ if(J(ours[k])!==J(base[k])) out[k] = ours[k]; });   // what this screen changed
+    Object.keys(base).forEach(function(k){ if(!(k in ours) && J(base[k])===J(theirs[k])) delete out[k]; });   // what this screen removed
+    if(Array.isArray(ours.events) && Array.isArray(theirs.events)){   // keep both screens' history lines
+      var seen = {}, ev = [];
+      theirs.events.concat(ours.events).forEach(function(e){ var s = J(e); if(!seen[s]){ seen[s] = 1; ev.push(e); } });
+      ev.sort(function(a, b){ return (a.ts||0) - (b.ts||0); }); out.events = ev;
+    }
+    return out;
+  }
   /* --- dispatcher: send local load changes to the shared board --- */
   function pxbPush(){
     if(!PX.db || !PXB.ready || !PXB.deadReady || pxbRole()!=='dispatcher') return;
@@ -10263,8 +10282,31 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         if(PXB.inflight[id]!==at) return;   // an older save answering late; a newer one has taken over
         delete PXB.inflight[id];
         var cur = loads.find(function(x){ return String(x.id)===id; });
-        if(ok){ if(cur && pxbKey(cur)===key) cur.__baseAt = at; }
-        else { delete PXB.sent[id]; if(cur){ cur.__baseAt = -1; cur.__boardAt = 0; } }   // someone changed it first: take theirs
+        PXB.baseJson = PXB.baseJson || {};
+        if(ok){ PXB.baseJson[id] = key; if(PXB.conflicts) delete PXB.conflicts[id]; if(cur && pxbKey(cur)===key) cur.__baseAt = at; }
+        else {
+          // the board copy changed since this screen last saw it. Don't throw the edit away: fold this screen's changes into the board's copy and send again
+          PXB.conflicts = PXB.conflicts || {}; PXB.conflicts[id] = (PXB.conflicts[id]||0) + 1;
+          if(!cur || PXB.conflicts[id] > 4){ delete PXB.sent[id]; delete PXB.conflicts[id]; if(cur){ cur.__baseAt = -1; cur.__boardAt = 0; pxbNote('Load '+(cur.ref||'')+' was changed on another screen at the same time. Check it and make your change again if it is missing.'); } return; }
+          PXB.inflight[id] = at;   // keep the board from overwriting this load while we merge
+          col.doc(id).get().then(function(snap){
+            if(PXB.inflight[id]!==at) return;
+            delete PXB.inflight[id];
+            var c2 = loads.find(function(x){ return String(x.id)===id; }); if(!c2) return;
+            var sd = snap.exists ? snap.data() : null;
+            if(!sd || !sd.json){ delete PXB.sent[id]; c2.__baseAt = 0; setTimeout(function(){ try{ pxbPush(); }catch(e){} }, 60); return; }   // gone from the board: send it back up
+            var theirs, ours, base = null;
+            try{ theirs = JSON.parse(sd.json); ours = JSON.parse(pxbKey(c2)); if(PXB.baseJson[id]) base = JSON.parse(PXB.baseJson[id]); }catch(e){ return; }
+            var merged = pxbMerge(base, ours, theirs);
+            Object.keys(c2).forEach(function(k){ if(k!=='__boardAt' && k!=='__baseAt') delete c2[k]; });
+            Object.keys(merged).forEach(function(k){ c2[k] = merged[k]; });
+            PXB.baseJson[id] = sd.json; c2.__baseAt = sd.updatedAt || 0; c2.__boardAt = sd.updatedAt || 0;
+            delete PXB.sent[id];
+            try{ persistData(); }catch(e){}
+            try{ pxbPush(); }catch(e){}
+          }, function(){ if(PXB.inflight[id]===at) delete PXB.inflight[id]; delete PXB.sent[id]; });
+          return;
+        }
         if(PXB.again && PXB.again[id]){ delete PXB.again[id]; setTimeout(function(){ try{ pxbPush(); }catch(e){} }, 60); }
       }, function(){ if(PXB.inflight[id]!==at) return; delete PXB.inflight[id]; delete PXB.sent[id]; });
       PXB.known[id] = true;
@@ -10296,13 +10338,15 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         var d = PXB.docs[id];
         if(PXB.dead[id]) return;
         var i = byId[id], local = i!=null ? loads[i] : null;
+        PXB.baseJson = PXB.baseJson || {};
         if(PXB.sent[id]===d.json){ PXB.known[id] = true; if(local) local.__baseAt = d.updatedAt||0; return; }
+        if(local && !(PXB.inflight && PXB.inflight[id]) && pxbKey(local)===d.json){ PXB.sent[id] = d.json; PXB.known[id] = true; PXB.baseJson[id] = d.json; local.__baseAt = d.updatedAt||0; local.__boardAt = d.updatedAt||0; return; }   // already the same as the board: nothing to send (stops a freshly opened screen from re-saving every load)
         if(local && PXB.inflight && PXB.inflight[id]) return;   // our own save is on its way
         if(local && local.__baseAt!=null && local.__baseAt>0 && local.__baseAt===(d.updatedAt||0) && PXB.sent[id]!==pxbKey(local)) return;   // our unsent change sits on top of the board's current version
         var obj; try{ obj = JSON.parse(d.json); }catch(e){ return; }
         obj.__boardAt = d.updatedAt||0; obj.__baseAt = d.updatedAt||0;
         if(i!=null) loads[i] = obj; else loads.push(obj);
-        PXB.sent[id] = d.json; PXB.known[id] = true; changed = true;
+        PXB.sent[id] = d.json; PXB.known[id] = true; PXB.baseJson[id] = d.json; changed = true;
       });
       for(var j = loads.length-1; j >= 0; j--){
         var lid = String(loads[j].id);
@@ -11907,7 +11951,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261229-1010';   // changes with every new index.html
+  var PX_BUILD = '20261229-1400';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
