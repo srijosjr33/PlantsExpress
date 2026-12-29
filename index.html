@@ -7590,7 +7590,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       onLocalChange: function(list){ pxSyncWorkbook(list); },
       onQuote: function(){ fqOpen(); },
       onGoals: function(){ sgOpen(); },
-      goalInfo: function(sat){ var w = sgYearData(sat.slice(0,4))[sat] || {}; return {goal: sgNum(w.goal), invoiced: sgActual(w)}; },
+      goalInfo: function(sat){ var w = sgYearData(sgYearOf(sat))[sat] || {}; return {goal: sgNum(w.goal), invoiced: sgActual(w)}; },
       onDataChange: function(){ try{ sgRender(); }catch(e){} },
       salesReps: function(){ return pxSalesRepNames(); },
       canPickRep: function(){ if(window.__pxWbOpener!=='rep') return true; var me = PX.reps.find(function(r){ return r.id===rep.id; }); return !!(me && me.role==='support'); }
@@ -9916,7 +9916,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ================= SALES GOALS (everyone sees; owner, admins and managers edit) ================= */
-  var SG = {year: String(new Date().getFullYear()), data: {}};
+  var SG = {year: (function(){ var d = new Date(); d.setHours(12); d.setDate(d.getDate() - ((d.getDay()+6)%7) + 4); return String(d.getFullYear()); })(), data: {}};   // open on the year this week belongs to
   var SG_DAYS = ['mon','tue','wed','thu','fri','sat'];
   // 2026 starting numbers from Pender's goal sheet
   var SG_SEED_2026 = {
@@ -9975,10 +9975,11 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   };
   var SG_SEED_2027 = { '2027-01-02':{goal:10000} };
   function sgIso(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
-  function sgWeeks(year){   // weeks run Monday–Saturday and are named by their Saturday
-    var d = new Date(+year, 0, 1, 12); while(d.getDay()!==6) d.setDate(d.getDate()+1);
-    var out = []; while(d.getFullYear()===+year){ out.push(sgIso(d)); d.setDate(d.getDate()+7); } return out;
+  function sgWeeks(year){   // weeks run Monday–Saturday and are named by their Saturday; a week belongs to the year (and month) its Friday falls in
+    var d = new Date(+year, 0, 2, 12); while(d.getDay()!==6) d.setDate(d.getDate()+1);
+    var out = []; while(new Date(d.getFullYear(), d.getMonth(), d.getDate()-1, 12).getFullYear()===+year){ out.push(sgIso(d)); d.setDate(d.getDate()+7); } return out;
   }
+  function sgYearOf(sat){ var d = new Date(sat+'T12:00:00'); d.setDate(d.getDate()-1); return String(d.getFullYear()); }   // which year's sheet a week (named by its Saturday) lives on
   function sgSeedFor(y){ return y==='2026' ? SG_SEED_2026 : (y==='2027' ? SG_SEED_2027 : null); }
   function sgYearData(y){ if(!SG.data[y]){ var sd = sgSeedFor(y); SG.data[y] = sd ? JSON.parse(JSON.stringify(sd)) : {}; } return SG.data[y]; }
   function sgCanEdit(){
@@ -10050,7 +10051,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var flushMonth = function(){ if(mt){ var p = mt.g>0 ? Math.round(mt.a/mt.g*100) : 0; rows += '<tr class="tot"><td colspan="8">'+MONTHS[mo].charAt(0)+MONTHS[mo].slice(1).toLowerCase()+' total'+(mt.g?' · '+p+'%':'')+'</td><td>'+sgM2(mt.a)+'</td><td>'+sgM(mt.g)+'</td><td class="'+(mt.a-mt.g<0?'neg':'pos')+'">'+sgSigned(mt.a-mt.g)+'</td></tr>'; } };
     weeks.forEach(function(iso, i){
       var fri = new Date(iso+'T12:00:00'); fri.setDate(fri.getDate()-1);   // a week counts toward the month its Friday falls in (same rule as load numbers), so Mon 4/26 – Sat 5/1 is an April week
-      var mIdx = fri.getFullYear() < +y ? 0 : fri.getMonth();
+      var mIdx = fri.getMonth();
       if(mIdx!==mo){ flushMonth(); mo = mIdx; mt = {g:0,a:0}; rows += '<tr class="mon"><td colspan="11">'+MONTHS[mIdx]+'</td></tr>'; }
       var w = data[iso]||{}, a = sgActual(w), g = sgNum(w.goal); mt.g += g; mt.a += a; q[Math.floor(mIdx/3)].g += g; q[Math.floor(mIdx/3)].a += a;
       var sIdx = +iso.slice(5,7)-1, label = (+iso.slice(8,10))+'-'+MONTHS[sIdx].slice(0,1)+MONTHS[sIdx].slice(1,3).toLowerCase();   // the week is still named by its Saturday
@@ -10127,7 +10128,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         var h = document.getElementById('pxSgReaderHost');
         if(!h){ h = document.createElement('div'); h.id = 'pxSgReaderHost'; h.style.display = 'none'; document.body.appendChild(h); }
         PX.sgWb = mountPenderWorkbook(h, {repId:'sg-reader', repName:'Sales goals', db: PX.db, canWrite:false,
-          goalInfo: function(sat){ var w = sgYearData(sat.slice(0,4))[sat] || {}; return {goal: sgNum(w.goal), invoiced: sgActual(w)}; },
+          goalInfo: function(sat){ var w = sgYearData(sgYearOf(sat))[sat] || {}; return {goal: sgNum(w.goal), invoiced: sgActual(w)}; },
           onDataChange: function(){ try{ sgRender(); }catch(e){} } });
       }catch(e){ PX.sgWb = null; }
       PX.sgMounting = false;
@@ -11906,7 +11907,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261229-1000';   // changes with every new index.html
+  var PX_BUILD = '20261229-1010';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
