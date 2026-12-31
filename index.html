@@ -699,6 +699,41 @@
 tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{box-shadow:inset 4px 0 0 #EF9F27;}
 .pxq td.pxq-note{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;} .pxq td.pxq-note:hover{outline:2px solid #97C459;outline-offset:-2px;}
 .dp-act{font:inherit;font-weight:700;font-size:12.5px;border:1.5px solid #97C459;background:transparent;color:#97C459;border-radius:999px;padding:5px 14px;cursor:pointer;} .dp-add{width:100%;margin:6px 0 8px;} .dp-act.dp-save{background:#97C459;color:#173404;} .dp-act.dp-rm{border-color:#F09595;color:#F09595;} .dp-fa{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;} .dp-fl{display:block;margin:0 0 8px;} .dp-fl span{display:block;font-size:11px;letter-spacing:.04em;color:#B4B2A9;margin-bottom:3px;} .dp-fl input{width:100%;box-sizing:border-box;font:inherit;font-size:13.5px;padding:7px 9px;border-radius:8px;border:1px solid #5F5E5A;background:#2C2C2A;color:#F1EFE8;} .dp-fr{display:grid;grid-template-columns:1fr 70px 100px;gap:8px;} .dp-msg{font-size:12px;color:#EF9F27;margin-top:6px;min-height:14px;}
+
+/* ===== Other Loads page ===== */
+.ol-host{font-size:13px;}
+#olBoxDisp{background:rgba(28,28,26,.93);border:1px solid #444441;border-radius:12px;padding:12px 14px;}
+#olBoxDisp .ol-hint{color:#D3D1C7;}
+.ol-hint{color:var(--text-dim);font-size:12px;margin:2px 0 10px;}
+.ol-scroll{overflow:auto;max-height:calc(100vh - 260px);min-height:220px;padding:0 4px 6px;}
+.ol-grid{border-collapse:separate;border-spacing:0;width:100%;min-width:1250px;}
+.ol-grid th{position:sticky;top:0;z-index:2;background:#5A3D0C;color:#FAC775;font-size:11px;padding:7px 8px;text-align:left;white-space:nowrap;border-right:1px solid #7a5520;}
+.ol-grid tr.gap td{height:12px;padding:0;border:none;background:transparent;}
+.ol-grid tr.day td{background:#111;color:#fff;font-weight:700;letter-spacing:.04em;padding:6px 10px;border-radius:6px;}
+.ol-grid tr.day span{color:#C0DD97;margin-left:10px;font-weight:600;}
+.ol-grid tbody.trk td{background:#F6F3EA;color:#1a1a1a;padding:6px 8px;border-right:1px solid #D3D1C7;border-bottom:1px solid #E5E0D2;white-space:nowrap;vertical-align:top;}
+.ol-grid tbody.trk td.r{text-align:right;}
+.ol-grid tbody.trk td.lc{background:#EDE7D6;min-width:150px;line-height:1.35;white-space:normal;border-bottom:3px solid #E24B4A;}
+.ol-grid tbody.trk tr:first-child td{border-top:3px solid #E24B4A;}
+.ol-grid tbody.trk tr:first-child td:first-child{border-left:3px solid #E24B4A;border-top-left-radius:12px;border-bottom-left-radius:12px;border-bottom:3px solid #E24B4A;}
+.ol-grid tbody.trk tr:last-child td{border-bottom:3px solid #E24B4A;}
+.ol-grid tbody.trk td.rs{background:#FFFFFF;min-width:210px;border-right:3px solid #E24B4A;border-bottom:3px solid #E24B4A;border-top-right-radius:12px;border-bottom-right-radius:12px;white-space:normal;}
+.ol-grid .k{display:block;font-size:10px;color:#5F5E5A;letter-spacing:.06em;margin-top:6px;}
+.ol-grid .ref{font-size:14px;}
+.ol-grid .ph{font-size:11px;}
+.ol-grid .big{display:inline-block;margin-top:8px;border-radius:6px;padding:3px 8px;font-weight:700;font-size:12px;background:#FAEEDA;color:#854F0B;}
+.ol-grid .big.g{background:#EAF3DE;color:#3B6D11;}
+.ol-grid .dl{display:block;font-weight:800;color:#A32D2D;margin-bottom:2px;}
+.ol-grid .rs h4{margin:0 0 4px;font-size:11px;letter-spacing:.08em;color:#5A3D0C;}
+.ol-grid .rs .ln{display:flex;justify-content:space-between;gap:14px;font-size:12px;padding:1px 0;}
+.ol-grid .rs .tot{border-top:1.5px solid #B4B2A9;margin-top:4px;padding-top:4px;font-weight:800;}
+.ol-grid .rs .ol-bol{margin-top:8px;width:100%;background:#3B6D11;color:#fff;border:0;border-radius:6px;padding:6px;font-weight:700;cursor:pointer;}
+.ol-grid tbody.trk td.pk{color:#185FA5;font-weight:700;} .ol-grid tbody.trk td.dv{color:#3B6D11;font-weight:700;} .ol-grid tbody.trk td.rt{color:#854F0B;font-weight:700;}
+.ol-grid tr.tt td{background:#EDE7D6 !important;font-weight:700;border-top:1.5px solid #B4B2A9;}
+.ol-grid td.none{padding:14px;color:var(--text-dim);}
+.ol-wk{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+.ol-wk button{background:#444441;color:#ddd;border:1px solid #5F5E5A;border-radius:6px;padding:6px 10px;font-weight:600;font-size:12px;cursor:pointer;}
+.ol-wk button.on{background:#FAC775;color:#412402;border-color:#EF9F27;}
 </style>
 <style>
 .brand .mark.px-big-name{font-size:32px !important;line-height:1.05;letter-spacing:0.01em;}
@@ -849,6 +884,7 @@ tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{
         <div class="navtabs" id="pxAdmTabs" style="margin-bottom:16px;flex-wrap:wrap;">
           <button type="button" data-admtab="mwb">Pender Nursery workbook</button>
           <button type="button" data-admtab="mdisp">Dispatcher</button>
+          <button type="button" data-admtab="otherloads">Other Loads</button>
           <button type="button" data-admtab="companies" class="active">Clients</button>
           <button type="button" data-admtab="carriers">Carriers</button>
           <button type="button" data-admtab="brokers">Brokers</button>
@@ -1010,6 +1046,7 @@ tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{
           <div id="pxZoneAdmin"></div>
         </div>
         <div data-admpanel="sgoals" id="pxAdmSales" style="margin-bottom:20px;"></div>
+        <div class="panel panel-pad" data-admpanel="otherloads" style="margin-bottom:20px;"><div class="section-title">Other Loads</div><div id="olBoxAdm" class="ol-host"></div></div>
         <div class="panel panel-pad" data-admpanel="archive">
           <div class="section-title">Completed loads archive</div>
           <div style="font-size:11.5px;color:var(--text-dim);margin:-6px 0 12px;">Every delivered load is listed here, newest first — the same list sales and sales support see in the workbook’s Archive tab. At the end of the month, delivered loads also leave the workbook’s Pending and Delivery Trucks tabs. Nothing is deleted.</div>
@@ -1069,7 +1106,9 @@ tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{
       <button data-view="workspace" class="active">My Workspace</button>
       <button data-view="tracking">Tracking</button>
       <button data-view="directory">Directory</button>
+      <button data-view="otherloads" id="olNavBtn" style="display:none;">Other Loads</button>
     </div>
+    <div id="otherLoadsView" class="hidden"><div id="olBoxDisp" class="ol-host"></div></div>
 
     <div id="workspaceView">
     <div id="roleShipper" class="hidden">
@@ -2831,6 +2870,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       document.getElementById('workspaceView').classList.toggle('hidden', view!=='workspace');
       document.getElementById('trackingView').classList.toggle('hidden', view!=='tracking');
       document.getElementById('directoryView').classList.toggle('hidden', view!=='directory');
+      document.getElementById('otherLoadsView').classList.toggle('hidden', view!=='otherloads');
       renderAll();
     });
   });
@@ -3206,6 +3246,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(isCarrier){
       document.getElementById('workspaceView').classList.remove('hidden');
       document.getElementById('directoryView').classList.add('hidden');
+      document.getElementById('otherLoadsView').classList.add('hidden');
       var ctab = document.querySelector('#roleCarrier .navtabs button.active');
       document.getElementById('trackingView').classList.toggle('hidden', !(ctab && ctab.getAttribute('data-tab')==='ctrack'));
     } else {
@@ -3214,6 +3255,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       document.getElementById('workspaceView').classList.toggle('hidden', view!=='workspace');
       document.getElementById('trackingView').classList.toggle('hidden', view!=='tracking');
       document.getElementById('directoryView').classList.toggle('hidden', view!=='directory');
+      document.getElementById('otherLoadsView').classList.toggle('hidden', view!=='otherloads');
     }
     if(session && session.role==='shipper' && document.getElementById('directoryView') && !document.getElementById('directoryView').classList.contains('hidden')){
       var ws = document.querySelector('button[data-view="workspace"]'); if(ws) ws.click();
@@ -8323,6 +8365,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   function pxAdmTab(which){
     if((which==='mwb' || which==='mdisp') && pxAdminSession && pxAdminSession.manager && pxAdmAllowed(which)){ try{ localStorage.setItem('px-manager-tab', which); }catch(e){} mgrEmbedOpen(which); return; }   // remembered, so a refresh brings the manager back to the workbook/dispatcher
     if(which==='sgoals' && pxAdmAllowed('sgoals')) setTimeout(function(){ try{ sgShowInAdmin(); }catch(e){} }, 0);
+    if(which==='otherloads') setTimeout(function(){ try{ olRefresh(true); }catch(e){} }, 0);
     mgrEmbedClear();
     if(!pxAdmAllowed(which)){ var firstOk = Array.from(document.querySelectorAll('#pxAdmTabs button')).map(function(b){ return b.getAttribute('data-admtab'); }).find(function(t){ return t!=='mwb' && t!=='mdisp' && pxAdmAllowed(t); }); which = firstOk || '__none'; }
     try{ localStorage.setItem(pxAdminSession && pxAdminSession.manager ? 'px-manager-tab' : 'px-admin-tab', which); }catch(e){}
@@ -8335,7 +8378,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
   document.querySelectorAll('#pxAdmTabs button').forEach(function(b){ b.addEventListener('click', function(){ pxAdmTab(b.getAttribute('data-admtab')); }); });
   /* --- Managers: limited admins (owner chooses their areas) --- */
-  var PX_MGR_AREAS = [['workbook','Pender workbook'],['overview','Shipping Log'],['dispatcher','Dispatcher'],['employees','Pender employees'],['directory','Directory'],['zones','Freight zones (view only)'],['sgoals','Sales goals'],['archive','Archive']];
+  var PX_MGR_AREAS = [['workbook','Pender workbook'],['overview','Shipping Log'],['dispatcher','Dispatcher'],['employees','Pender employees'],['directory','Directory'],['zones','Freight zones (view only)'],['sgoals','Sales goals'],['archive','Archive'],['otherloads','Other Loads']];
   function pxIsManagerRec(a){ return a && a.role==='manager'; }
   function pxAdmAllowed(tab){
     if(!pxAdminSession) return false;
@@ -8350,6 +8393,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(tab==='employees' || tab==='directory' || tab==='zones') return !!pr[tab];
     if(tab==='archive') return pr.archive!==false;
     if(tab==='sgoals') return pr.sgoals!==false;
+    if(tab==='otherloads') return !!pr.otherloads;
     return false;
   }
   function pxRenderManagers(){
@@ -8395,8 +8439,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   function pxAdmPwTable(list, kind){
     if(!list.length) return '<div style="font-size:12px;color:var(--text-dim);margin-bottom:14px;">None yet.</div>';
     var co = kind==='shipper', ca = kind==='carrier', rp = kind==='rep';
-    return '<div style="overflow-x:auto;"><table class="sheet-table adm-table" style="margin-bottom:16px;"><thead><tr><th>Name</th>'+(rp?'<th>Role</th><th>Email</th>':'')+(co?'<th>Street address</th><th>City</th><th>State</th><th>Zip</th><th>Contact name</th><th>Phone</th><th>Email</th>':'')+(ca?'<th>Status</th><th>MC #</th><th>Contact</th><th>Phone</th><th>Documents</th>':'')+'<th>Added</th><th>New password</th><th></th></tr></thead><tbody>'+
-      list.map(function(x){ return '<tr><td>'+pxEsc(x.name)+'</td>'+(rp?'<td><select class="adm-rep-role" data-id="'+pxEsc(x.id)+'"><option value="rep"'+(x.role==='support'?'':' selected')+'>Sales rep</option><option value="support"'+(x.role==='support'?' selected':'')+'>Sales support</option></select></td>'+'<td>'+(x.email ? pxEsc(x.email) : '<span style="opacity:.55;">— add with Edit</span>')+'</td>':'')+(co?'<td>'+pxEsc(x.address||'')+'</td><td>'+pxEsc(x.city||'')+'</td><td>'+pxEsc(x.state||'')+'</td><td>'+pxEsc(x.zip||'')+'</td><td>'+pxEsc(x.contact||'')+'</td><td>'+pxEsc(x.phone||'')+'</td><td>'+pxEsc(x.email||'')+'</td>':'')+
+    return '<div style="overflow-x:auto;"><table class="sheet-table adm-table" style="margin-bottom:16px;"><thead><tr><th>Name</th>'+(kind==='dispatcher'?'<th>Other Loads page</th>':'')+(rp?'<th>Role</th><th>Email</th>':'')+(co?'<th>Street address</th><th>City</th><th>State</th><th>Zip</th><th>Contact name</th><th>Phone</th><th>Email</th>':'')+(ca?'<th>Status</th><th>MC #</th><th>Contact</th><th>Phone</th><th>Documents</th>':'')+'<th>Added</th><th>New password</th><th></th></tr></thead><tbody>'+
+      list.map(function(x){ return '<tr><td>'+pxEsc(x.name)+'</td>'+(kind==='dispatcher'?'<td><label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;"><input type="checkbox" class="adm-ol" data-id="'+pxEsc(x.id)+'"'+(x.otherLoads?' checked':'')+'> Can see Other Loads</label></td>':'')+(rp?'<td><select class="adm-rep-role" data-id="'+pxEsc(x.id)+'"><option value="rep"'+(x.role==='support'?'':' selected')+'>Sales rep</option><option value="support"'+(x.role==='support'?' selected':'')+'>Sales support</option></select></td>'+'<td>'+(x.email ? pxEsc(x.email) : '<span style="opacity:.55;">— add with Edit</span>')+'</td>':'')+(co?'<td>'+pxEsc(x.address||'')+'</td><td>'+pxEsc(x.city||'')+'</td><td>'+pxEsc(x.state||'')+'</td><td>'+pxEsc(x.zip||'')+'</td><td>'+pxEsc(x.contact||'')+'</td><td>'+pxEsc(x.phone||'')+'</td><td>'+pxEsc(x.email||'')+'</td>':'')+
         (ca?'<td>'+(x.pendingProfile?'<span class="badge pending" style="margin-right:4px;">Changes pending</span>':'')+((pxInhouseHas(x) || (x.pendingProfile && pxInhouseHas(x, x.pendingProfile.equipmentList))) ? (x.pxInhouseOK ? '<span class="badge available" style="margin-right:4px;">PX Inhouse ✓</span>' : '<span class="badge pending" style="margin-right:4px;">PX Inhouse request</span>') : '')+(x.registered ? (x.status==='approved'?'<span class="badge available">Approved</span>':x.status==='rejected'?'<span class="badge canceled">Rejected</span>':'<span class="badge pending">Pending</span>') : '<span class="badge canceled">Not registered</span>')+'</td><td>'+pxEsc(x.mc||'')+'</td><td>'+pxEsc(x.contact||'')+'</td><td>'+pxEsc(x.phone||'')+'</td>'+
           '<td>'+(x.coi?'<a href="'+pxEsc(pxDocUrl(x.coi))+'" target="_blank" rel="noopener">Insurance</a>':'')+(x.coi&&x.w9?' · ':'')+(x.w9?'<a href="'+pxEsc(pxDocUrl(x.w9))+'" target="_blank" rel="noopener">W-9</a>':'')+'</td>':'')+
         '<td>'+(x.createdAt?new Date(x.createdAt).toLocaleDateString():'')+'</td>'+
@@ -9138,7 +9182,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var name = document.getElementById('pxDispName').value.trim(), pw = document.getElementById('pxDispPass').value;
     if(!name || pw.length < 4){ pxAdmMsg('Enter a name and a password of at least 4 characters.', true); return; }
     var ex = pxFindAcct('dispatcher', name), salt = pxSalt();
-    pxHash(salt, pw).then(function(h){ return pxColSet('accounts', ex ? ex.id : pxAcctId('dispatcher', name), {role:'dispatcher', name:name, salt:salt, hash:h, createdAt:(ex && ex.createdAt)||Date.now()}); })
+    pxHash(salt, pw).then(function(h){ return pxColSet('accounts', ex ? ex.id : pxAcctId('dispatcher', name), {role:'dispatcher', name:name, salt:salt, hash:h, createdAt:(ex && ex.createdAt)||Date.now(), otherLoads:!!(ex && ex.otherLoads)}); })
       .then(function(){ pxAdmMsg('Dispatcher '+name+' saved. They sign in on the Dispatcher tab with this password.'); document.getElementById('pxDispName').value=''; document.getElementById('pxDispPass').value=''; }).catch(pxAdmFail);
   });
   document.getElementById('pxAdmAddAdmin').addEventListener('click', function(){ if(pxAdminSession && pxAdminSession.owner) pxAddLogin('admin','pxAdmNewName','pxAdmNewPass'); });
@@ -10467,6 +10511,144 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     }, function(){});
     setInterval(function(){ var r = pxbRole() || null; if(r!==PXB.role){ PXB.role = r; if(PXB.ready) pxbApply(); } }, 700);
   })();
+  /* ===== Other Loads: every load not built from workbook orders (Book a Truck clients, Pender trade-show trips, one-off hauls) ===== */
+  var OL = {week:null, sig:''};
+  function olDispAllowed(){
+    if(!session || session.role!=='dispatcher' || window.__mgrEmbed) return false;
+    try{ if(pxOwnerSignedIn()) return true; }catch(e){}
+    var nm = String(session.name||'').trim().toLowerCase();
+    var a = (PXS.accounts||[]).find(function(x){ return x.role==='dispatcher' && String(x.name||'').trim().toLowerCase()===nm; });
+    return !!(a && a.otherLoads);
+  }
+  function olWeekStart(iso){ var d = new Date((iso||'')+'T12:00:00'); if(isNaN(d)) d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function olMD(iso){ var p = String(iso||'').split('-'); return p.length===3 ? (+p[1])+'/'+(+p[2]) : ''; }
+  function olDate(iso){ var p = String(iso||'').split('-'); return p.length===3 ? (+p[1])+'/'+(+p[2])+'/'+p[0] : (iso||''); }
+  function olMoney(n){ return '$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+  function olList(){
+    var out = [];
+    Object.keys(PXB.docs||{}).forEach(function(id){
+      var d = PXB.docs[id]; if(!d || !d.json || (PXB.dead && PXB.dead[id])) return;
+      var l; try{ l = JSON.parse(d.json); }catch(e){ return; }
+      var fromWb = (l.sourceRequestIds||[]).some(function(x){ return String(x).indexOf('wb_')===0; }) || (l.stops||[]).some(function(s){ return s.orderId && String(s.orderId).indexOf('wb_')===0; });
+      if(fromWb || l.status==='canceled') return;
+      // newest carrier / driver updates
+      var c = PXB.claims && PXB.claims[id];
+      if(c && l.status==='available'){ l.status = 'claimed'; l.claimedBy = c.by; l.deliveryStage = l.deliveryStage||'claimed'; l.driverName = c.driverName||l.driverName; l.driverPhone = c.driverPhone||l.driverPhone; l.vehicleNo = c.vehicleNo||l.vehicleNo; }
+      var ls = (typeof PXDRV!=='undefined' && PXDRV.ls) ? PXDRV.ls[id] : null;
+      if(ls && (ls.at||0) > (d.updatedAt||0)){
+        if(ls.status) l.status = ls.status; if(ls.deliveryStage) l.deliveryStage = ls.deliveryStage; if(ls.by) l.claimedBy = ls.by;
+        if(ls.driverName!=null) l.driverName = ls.driverName; if(ls.driverPhone!=null) l.driverPhone = ls.driverPhone; if(ls.vehicleNo!=null) l.vehicleNo = ls.vehicleNo;
+        if(ls.timing!==undefined) l.timing = ls.timing; l.__statusText = ls.statusText||'';
+      }
+      if(l.status==='canceled') return;
+      try{ if(pxIsArchived(l)) return; }catch(e){}
+      var pick = (l.stops||[]).find(function(s){ return s.type==='pickup'; }) || {};
+      l.__day = pick.date || (l.createdAt ? new Date(l.createdAt).toISOString().slice(0,10) : '');
+      l.__time = pick.time || '';
+      l.__week = olWeekStart(l.__day);
+      out.push(l);
+    });
+    return out;
+  }
+  function olStatus(l){
+    if(l.status==='available') return {t:'Waiting for a carrier', c:'w'};
+    if(l.status==='pending') return {t:'Awaiting dispatch', c:'w'};
+    if(l.status==='completed') return {t:'Delivered', c:'g'};
+    var t = ''; try{ t = loadStatusLabel(l); }catch(e){}
+    return {t: t || l.__statusText || 'Assigned', c:'g'};
+  }
+  function olPay(l){
+    try{
+      if(l.brokerHaul) return {lines:[['Flat rate ('+(l.brokerHaul.name||'broker')+')', parseFloat(l.brokerHaul.rate)||0]], total: parseFloat(l.brokerHaul.rate)||0, label:'Broker pay'};
+      var pay = paymentBreakdown(l), miles = parseFloat(l.miles)||0;
+      var dhMiles = parseFloat(l.deadheadMiles); if(isNaN(dhMiles)) dhMiles = 175;
+      var dhPct = parseFloat(l.deadheadPct); if(isNaN(dhPct)) dhPct = 30;
+      var cp = carrierFullPay(l);
+      var lh = pay.rpm * Math.max(0, miles - dhMiles), dh = pay.rpm * (dhPct/100) * dhMiles;
+      return {lines:[['Line haul', lh], ['Dead head', dh], ['Fuel surcharge', cp.fuel], ['Unload fee', cp.unload]], total: cp.total, label:'Carrier pay'};
+    }catch(e){ return {lines:[], total:0, label:'Carrier pay'}; }
+  }
+  function olRender(host){
+    if(!host) return;
+    var e = pxEsc, list = olList();
+    var thisWeek = olWeekStart(new Date().toISOString().slice(0,10)), weeks = {};
+    list.forEach(function(l){ weeks[l.__week] = true; }); weeks[thisWeek] = true;
+    var wk = Object.keys(weeks).sort().reverse();
+    if(!OL.week || wk.indexOf(OL.week)<0){
+      var has = function(w){ return list.some(function(l){ return l.__week===w; }); };
+      var future = wk.slice().reverse().filter(function(w){ return w>thisWeek && has(w); });
+      OL.week = has(thisWeek) || !list.length ? thisWeek : (future[0] || wk.find(has) || thisWeek);
+    }
+    var wEnd = function(w){ var d = new Date(w+'T12:00:00'); d.setDate(d.getDate()+7); return d.toISOString().slice(0,10); };
+    var tabs = '<div class="ol-wk">'+wk.map(function(w){ var n = list.filter(function(l){ return l.__week===w; }).length; return '<button type="button" data-olwk="'+w+'" class="'+(w===OL.week?'on':'')+'">LOADING '+olMD(w)+' TO '+olMD(wEnd(w))+(n?' · '+n:'')+'</button>'; }).join('')+'</div>';
+    var inWeek = list.filter(function(l){ return l.__week===OL.week; }).sort(function(a, b){ return (a.__day+a.__time) < (b.__day+b.__time) ? -1 : 1; });
+    var COLS = ['LOAD','DETAILS','STOP','TYPE','COMPANY','ADDRESS','CITY','ST','DATE','TIME','SU','WEIGHT','CARRIER PAY'], NC = COLS.length;
+    var head = '<tr>'+COLS.map(function(c){ return '<th>'+c+'</th>'; }).join('')+'</tr>';
+    var DAYS = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'], byDay = {};
+    inWeek.forEach(function(l){ var d = new Date((l.__day||OL.week)+'T12:00:00'); (byDay[(d.getDay()+6)%7] = byDay[(d.getDay()+6)%7] || []).push(l); });
+    var body = '';
+    DAYS.forEach(function(dn, di){
+      var ls = byDay[di]; if(!ls || !ls.length) return;
+      var dd = new Date(OL.week+'T12:00:00'); dd.setDate(dd.getDate()+di);
+      body += '<tbody><tr class="gap"><td colspan="'+NC+'"></td></tr><tr class="day"><td colspan="'+NC+'">LOADING '+dn+'<span>'+(dd.getMonth()+1)+'/'+dd.getDate()+'/'+dd.getFullYear()+'</span></td></tr><tr class="gap"><td colspan="'+NC+'"></td></tr></tbody>';
+      ls.forEach(function(l, li){
+        var stops = (l.stops||[]).length ? l.stops : [{}];
+        var dels = (l.stops||[]).filter(function(s){ return s.type==='delivery' && !s.isReturnStop; }).map(function(s){ return s.date||''; }).filter(Boolean).sort();
+        var dlv = dels.length ? (dels[0]===dels[dels.length-1] ? olDate(dels[0]) : olMD(dels[0])+'–'+olDate(dels[dels.length-1])) : '—';
+        var st = olStatus(l), pay = olPay(l), su = 0, wt = 0, n = stops.length + 1;
+        var leftA = '<td class="lc" rowspan="'+n+'"><span class="dl">DELIVERING '+e(dlv)+'</span><span class="k">CARRIER</span><b>'+(e(l.claimedBy||'')||'—')+'</b><span class="k">DRIVER</span>'+(l.driverName ? '<b>'+e(l.driverName)+'</b>'+(l.driverPhone ? '<br><span class="ph">'+e(l.driverPhone)+'</span>' : '') : '—')+(l.vehicleNo ? '<span class="k">VEHICLE #</span><b>'+e(l.vehicleNo)+'</b>' : '')+'<br><span class="big '+st.c+'">'+e(st.t)+'</span></td>';
+        var leftB = '<td class="lc" rowspan="'+n+'"><b class="ref">'+e(pxLoadNo(l.ref))+'</b><span class="k">SHIPPER</span><b>'+(e(l.shipper||'')||'—')+'</b><span class="k">TRUCK</span><b>'+(e(l.equip||'')||'—')+'</b><span class="k">MILES</span><b>'+(e(l.miles||'')||'—')+'</b></td>';
+        var rate = '<td class="rs" rowspan="'+n+'"><h4>'+e(pay.label.toUpperCase())+'</h4>'+pay.lines.map(function(x){ return '<div class="ln"><span>'+e(x[0])+'</span><b>'+(pay.total>0 ? olMoney(x[1]) : '—')+'</b></div>'; }).join('')+
+          '<div class="ln tot"><span>Total</span><b>'+(pay.total>0 ? olMoney(pay.total) : 'not set yet')+'</b></div><button type="button" class="ol-bol" data-olid="'+e(l.id)+'">View BOL / Rate sheet</button></td>';
+        var rowsHtml = stops.map(function(s, i){
+          var u = parseFloat(s.units||s.su||s.shippingUnits)||0, w = parseFloat(s.weight)||0;
+          if(s.type==='delivery' && !s.isReturnStop){ su += u; wt += w; }
+          var ty = s.type==='pickup' ? '<td class="pk">PICKUP</td>' : (s.isReturnStop ? '<td class="rt">RETURN</td>' : (s.type ? '<td class="dv">DELIVERY</td>' : '<td></td>'));
+          return '<tr>'+(i===0 ? leftA+leftB : '')+'<td>'+(s.type ? i+1 : '')+'</td>'+ty+'<td>'+e(s.company||'')+'</td><td>'+e(s.address||'')+'</td><td>'+e(s.city||'')+'</td><td>'+e(s.state||'')+'</td><td>'+e(s.date ? olDate(s.date) : '')+'</td><td>'+e(s.time ? fmtTime(s.time) : '')+'</td><td class="r">'+(u ? u.toLocaleString('en-US') : '')+'</td><td class="r">'+(w ? w.toLocaleString('en-US') : '')+'</td>'+(i===0 ? rate : '')+'</tr>';
+        }).join('');
+        if(!wt) wt = parseFloat(l.weight)||0;
+        body += (li ? '<tbody><tr class="gap"><td colspan="'+NC+'"></td></tr></tbody>' : '')+'<tbody class="trk">'+rowsHtml+'<tr class="tt"><td colspan="8"></td><td class="r">'+su.toLocaleString('en-US')+'</td><td class="r">'+wt.toLocaleString('en-US')+' lb</td></tr></tbody>';
+      });
+    });
+    var sc = host.querySelector('.ol-scroll'), keep = sc ? {t:sc.scrollTop, l:sc.scrollLeft} : null;
+    host.innerHTML = '<p class="ol-hint">Every load that isn\u2019t built from workbook orders lands here \u2014 Book a Truck loads, trade-show trips and one-off hauls. Build and edit them on the dispatcher side as usual; this page updates on its own.</p>'+
+      '<div class="ol-scroll"><table class="ol-grid"><thead>'+head+'</thead>'+(inWeek.length ? body : '<tbody><tr><td colspan="'+NC+'" class="none">No other loads this week.</td></tr></tbody>')+'</table></div>'+tabs;
+    if(keep){ var s2 = host.querySelector('.ol-scroll'); if(s2){ s2.scrollTop = keep.t; s2.scrollLeft = keep.l; } }
+  }
+  function olHosts(){
+    var out = [], a = document.getElementById('olBoxAdm'), d = document.getElementById('olBoxDisp');
+    if(a && a.offsetParent && pxAdmAllowed('otherloads')) out.push(a);
+    if(d && d.offsetParent && olDispAllowed()) out.push(d);
+    return out;
+  }
+  function olRefresh(force){
+    var hs = olHosts(); if(!hs.length) return;
+    var sig = (function(){ var s = OL.week+'|'; Object.keys(PXB.docs||{}).forEach(function(k){ s += k+':'+((PXB.docs[k]||{}).updatedAt||0)+','; }); try{ Object.keys(PXDRV.ls||{}).forEach(function(k){ s += k+'~'+((PXDRV.ls[k]||{}).at||0)+','; }); }catch(e){} try{ s += JSON.stringify(PXB.claims||{}).length; }catch(e){} return s; })();
+    if(!force && sig===OL.sig && hs.every(function(h){ return h.querySelector('.ol-grid'); })) return;
+    OL.sig = sig; hs.forEach(olRender);
+  }
+  document.addEventListener('click', function(ev){
+    var t = ev.target;
+    var wb = t.closest && t.closest('[data-olwk]'); if(wb){ OL.week = wb.getAttribute('data-olwk'); olRefresh(true); return; }
+    var bb = t.closest && t.closest('.ol-bol');
+    if(bb){ var id = bb.getAttribute('data-olid'), l = olList().find(function(x){ return String(x.id)===id; }); if(l){ try{ openBOL(l, {carrier:true}); }catch(e){} } }
+  });
+  setInterval(function(){
+    try{
+      var btn = document.getElementById('olNavBtn'), ok = olDispAllowed();
+      if(btn){ btn.style.display = ok ? '' : 'none';
+        if(!ok && btn.classList.contains('active')){ var ws = document.querySelector('#globalViewTabs button[data-view="workspace"]'); if(ws) ws.click(); } }
+      olRefresh(false);
+    }catch(e){}
+  }, 1500);
+  /* Admin: turn the Other Loads page on or off for each dispatcher */
+  document.getElementById('pxAdmDispatchers').addEventListener('change', function(ev){
+    var cb = ev.target; if(!cb.classList || !cb.classList.contains('adm-ol')) return;
+    if(!(pxAdminSession && (pxAdminSession.owner || !pxAdminSession.manager))){ cb.checked = !cb.checked; return; }
+    var a = (PXS.accounts||[]).find(function(x){ return x.id===cb.getAttribute('data-id'); }); if(!a) return;
+    var d = Object.assign({}, a); delete d.id; d.otherLoads = cb.checked;
+    pxColSet('accounts', a.id, d).then(function(){ pxAdmMsg(a.name+(cb.checked ? ' can now see the Other Loads page.' : ' can no longer see the Other Loads page.')); }).catch(pxAdmFail);
+  });
 
 
   /* --- Overview: managers, reps and Admin (anyone who isn't the dispatcher) count the shared trucks, live --- */
@@ -11951,7 +12133,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261229-1400';   // changes with every new index.html
+  var PX_BUILD = '20261231-1400';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
