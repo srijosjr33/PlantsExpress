@@ -10659,6 +10659,10 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     if(!tgt){ pxbNote('Could not find this load on the dispatcher list. Open My Workspace and change it there.'); return; }
     var has = Array.prototype.some.call(tgt.options, function(o){ return o.value===v; });
     if(!has){ try{ renderAll(); }catch(e){} tgt = find(); }
+    if(tgt && v==='act:edit-load-btn'){   // the load editor lives on My Workspace: go there first so it opens where you can see it
+      var ws = document.querySelector('#globalViewTabs button[data-view="workspace"]'); if(ws) ws.click();
+      tgt = find();
+    }
     if(tgt){ tgt.value = v; tgt.dispatchEvent(new Event('change', {bubbles:true})); }
     setTimeout(function(){ olRefresh(true); }, 400);
   });
@@ -12162,7 +12166,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261231-1545';   // changes with every new index.html
+  var PX_BUILD = '20261231-1535';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
