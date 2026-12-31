@@ -731,6 +731,11 @@ tr.px-ret-row td{background:rgba(239,159,39,.08);} tr.px-ret-row td:first-child{
 .ol-grid tbody.trk td.pk{color:#185FA5;font-weight:700;} .ol-grid tbody.trk td.dv{color:#3B6D11;font-weight:700;} .ol-grid tbody.trk td.rt{color:#854F0B;font-weight:700;}
 .ol-grid tr.tt td{background:#EDE7D6 !important;font-weight:700;border-top:1.5px solid #B4B2A9;}
 .ol-grid td.none{padding:14px;color:var(--text-dim);}
+.ol-grid .ol-menu{margin-top:8px;}
+.ol-grid .ol-menu .timing-ctl{display:flex !important;margin:6px 0 0 !important;flex-wrap:wrap;}
+.ol-grid .ol-menu input{font-size:11px;padding:3px;border-radius:6px;border:1px solid #B4B2A9;background:#fff;color:#1a1a1a;}
+.ol-grid .ol-menu .badge{margin-top:4px;}
+.ol-grid .ol-menu select{font-size:11.5px;padding:4px 6px;max-width:180px;border-radius:6px;border:1px solid #B4B2A9;background:#fff;color:#1a1a1a;}
 .ol-wk{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
 .ol-wk button{background:#444441;color:#ddd;border:1px solid #5F5E5A;border-radius:6px;padding:6px 10px;font-weight:600;font-size:12px;cursor:pointer;}
 .ol-wk button.on{background:#FAC775;color:#412402;border-color:#EF9F27;}
@@ -10568,9 +10573,16 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
       return {lines:[['Line haul', lh], ['Dead head', dh], ['Fuel surcharge', cp.fuel], ['Unload fee', cp.unload]], total: cp.total, label:'Carrier pay'};
     }catch(e){ return {lines:[], total:0, label:'Carrier pay'}; }
   }
+  function olMenu(id){   // the same Status / Actions menu the dispatcher load list uses
+    var l = (typeof loads!=='undefined' ? loads : []).find(function(x){ return String(x.id)===String(id); }); if(!l) return '';
+    var h = ''; try{ h = saCellHtml(l, false); }catch(e){ return ''; }
+    var a = h.indexOf('<select'), b = h.lastIndexOf('</td>'); if(a<0 || b<0) return '';
+    h = h.slice(a, b).replace('class="sa-select"', 'class="ol-sa"').replace(/<option value="act:equip-swap-btn"[^>]*>[^<]*<\/option>/, '');   // status/actions menu + Timing + lock, same as the load list
+    return '<div class="ol-menu">'+h+'</div>';
+  }
   function olRender(host){
     if(!host) return;
-    var e = pxEsc, list = olList();
+    var e = pxEsc, list = olList(), canAct = host.id==='olBoxDisp';
     var thisWeek = olWeekStart(new Date().toISOString().slice(0,10)), weeks = {};
     list.forEach(function(l){ weeks[l.__week] = true; }); weeks[thisWeek] = true;
     var wk = Object.keys(weeks).sort().reverse();
@@ -10596,7 +10608,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
         var dels = (l.stops||[]).filter(function(s){ return s.type==='delivery' && !s.isReturnStop; }).map(function(s){ return s.date||''; }).filter(Boolean).sort();
         var dlv = dels.length ? (dels[0]===dels[dels.length-1] ? olDate(dels[0]) : olMD(dels[0])+'–'+olDate(dels[dels.length-1])) : '—';
         var st = olStatus(l), pay = olPay(l), su = 0, wt = 0, n = stops.length + 1;
-        var leftA = '<td class="lc" rowspan="'+n+'"><span class="dl">DELIVERING '+e(dlv)+'</span><span class="k">CARRIER</span><b>'+(e(l.claimedBy||'')||'—')+'</b><span class="k">DRIVER</span>'+(l.driverName ? '<b>'+e(l.driverName)+'</b>'+(l.driverPhone ? '<br><span class="ph">'+e(l.driverPhone)+'</span>' : '') : '—')+(l.vehicleNo ? '<span class="k">VEHICLE #</span><b>'+e(l.vehicleNo)+'</b>' : '')+'<br><span class="big '+st.c+'">'+e(st.t)+'</span></td>';
+        var leftA = '<td class="lc" rowspan="'+n+'"><span class="dl">DELIVERING '+e(dlv)+'</span><span class="k">CARRIER</span><b>'+(e(l.claimedBy||'')||'—')+'</b><span class="k">DRIVER</span>'+(l.driverName ? '<b>'+e(l.driverName)+'</b>'+(l.driverPhone ? '<br><span class="ph">'+e(l.driverPhone)+'</span>' : '') : '—')+(l.vehicleNo ? '<span class="k">VEHICLE #</span><b>'+e(l.vehicleNo)+'</b>' : '')+'<br><span class="big '+st.c+'">'+e(st.t)+'</span>'+(canAct ? olMenu(l.id) : '')+'</td>';
         var leftB = '<td class="lc" rowspan="'+n+'"><b class="ref">'+e(pxLoadNo(l.ref))+'</b><span class="k">SHIPPER</span><b>'+(e(l.shipper||'')||'—')+'</b><span class="k">TRUCK</span><b>'+(e(l.equip||'')||'—')+'</b><span class="k">MILES</span><b>'+(e(l.miles||'')||'—')+'</b></td>';
         var rate = '<td class="rs" rowspan="'+n+'"><h4>'+e(pay.label.toUpperCase())+'</h4>'+pay.lines.map(function(x){ return '<div class="ln"><span>'+e(x[0])+'</span><b>'+(pay.total>0 ? olMoney(x[1]) : '—')+'</b></div>'; }).join('')+
           '<div class="ln tot"><span>Total</span><b>'+(pay.total>0 ? olMoney(pay.total) : 'not set yet')+'</b></div><button type="button" class="ol-bol" data-olid="'+e(l.id)+'">View BOL / Rate sheet</button></td>';
@@ -10623,7 +10635,8 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
   function olRefresh(force){
     var hs = olHosts(); if(!hs.length) return;
-    var sig = (function(){ var s = OL.week+'|'; Object.keys(PXB.docs||{}).forEach(function(k){ s += k+':'+((PXB.docs[k]||{}).updatedAt||0)+','; }); try{ Object.keys(PXDRV.ls||{}).forEach(function(k){ s += k+'~'+((PXDRV.ls[k]||{}).at||0)+','; }); }catch(e){} try{ s += JSON.stringify(PXB.claims||{}).length; }catch(e){} return s; })();
+    if(OL.menuOpen && !force) return;
+    var sig = (function(){ var s = OL.week+'|'; try{ s += (typeof loads!=='undefined' ? loads.map(function(x){ return x.id+':'+(x.status||'')+(x.deliveryStage||'')+(x.claimedBy||'')+(x.editUnlocked?'u':'')+(x.cancelProposal?'c':'')+JSON.stringify(x.timing||''); }).join(',') : '')+'|'; }catch(e){} Object.keys(PXB.docs||{}).forEach(function(k){ s += k+':'+((PXB.docs[k]||{}).updatedAt||0)+','; }); try{ Object.keys(PXDRV.ls||{}).forEach(function(k){ s += k+'~'+((PXDRV.ls[k]||{}).at||0)+','; }); }catch(e){} try{ s += JSON.stringify(PXB.claims||{}).length; }catch(e){} return s; })();
     if(!force && sig===OL.sig && hs.every(function(h){ return h.querySelector('.ol-grid'); })) return;
     OL.sig = sig; hs.forEach(olRender);
   }
@@ -10632,6 +10645,22 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
     var wb = t.closest && t.closest('[data-olwk]'); if(wb){ OL.week = wb.getAttribute('data-olwk'); olRefresh(true); return; }
     var bb = t.closest && t.closest('.ol-bol');
     if(bb){ var id = bb.getAttribute('data-olid'), l = olList().find(function(x){ return String(x.id)===id; }); if(l){ try{ openBOL(l, {carrier:true}); }catch(e){} } }
+  });
+  function olIsCtl(t){ return t && t.classList && t.closest && t.closest('.ol-host') && (t.classList.contains('ol-sa') || t.classList.contains('timing-select') || t.classList.contains('timing-min')); }
+  document.addEventListener('focusin', function(ev){ if(olIsCtl(ev.target)) OL.menuOpen = true; });
+  document.addEventListener('focusout', function(ev){ if(olIsCtl(ev.target)){ OL.menuOpen = false; setTimeout(function(){ olRefresh(false); }, 300); } });
+  document.addEventListener('change', function(ev){
+    var sel = ev.target; if(!sel.classList || !sel.classList.contains('ol-sa')) return;
+    var v = sel.value, id = sel.getAttribute('data-id'); sel.selectedIndex = Array.prototype.findIndex.call(sel.options, function(o){ return o.defaultSelected; });
+    OL.menuOpen = false; sel.blur();
+    var find = function(){ return Array.prototype.find.call(document.querySelectorAll('.sa-select[data-id="'+id+'"]'), function(x){ return !x.closest('.ol-host'); }); };
+    var tgt = find();
+    if(!tgt){ try{ renderAll(); }catch(e){} tgt = find(); }
+    if(!tgt){ pxbNote('Could not find this load on the dispatcher list. Open My Workspace and change it there.'); return; }
+    var has = Array.prototype.some.call(tgt.options, function(o){ return o.value===v; });
+    if(!has){ try{ renderAll(); }catch(e){} tgt = find(); }
+    if(tgt){ tgt.value = v; tgt.dispatchEvent(new Event('change', {bubbles:true})); }
+    setTimeout(function(){ olRefresh(true); }, 400);
   });
   setInterval(function(){
     try{
@@ -12133,7 +12162,7 @@ table.grid{border-collapse:separate;border-spacing:0;table-layout:fixed;font:13p
   }
 
   /* ===== Auto refresh: every open board updates itself after a new upload, and does a full refresh every 30 min — only when nobody is working on it ===== */
-  var PX_BUILD = '20261231-1400';   // changes with every new index.html
+  var PX_BUILD = '20261231-1545';   // changes with every new index.html
   (function pxAutoRefresh(){
     if(!/^https?:$/.test(location.protocol)) return;
     var BOOT = Date.now(), lastAct = Date.now(), newVer = false, lastTag = null, lastCheck = 0, busyNote = null;
